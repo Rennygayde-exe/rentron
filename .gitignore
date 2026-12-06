@@ -57,3 +57,14 @@ data/react_roles.json
 
 # Runtime state containing member IDs
 data/color_roles.json
+
+# Container state, local test artifacts, and all Python bytecode.
+__pycache__/
+*.pyc
+*.db
+*.log
+snapshots/
+.venv/
+tests/.tmp_*/
+tmp*/
+.superpowers/

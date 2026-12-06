@@ -39,7 +39,7 @@
 
 ### Task 2: Make runtime state persistent
 
-**Files:** Create `deploy/entrypoint.sh`, `tests/test_container_state.py`; modify only the app paths necessary for `/state` plus `/app/data`.
+**Files:** Create `deploy/entrypoint.py`, `tests/test_container_state.py`; modify only the app paths necessary for `/state` plus `/app/data`.
 
 **Interfaces:** Entrypoint takes `RENTRON_APP_DIR` (default `/app`) and `RENTRON_STATE_DIR` (default `/state`), seeds tracked defaults on first start, sets a persistent GPG home, and runs `python /app/bot.py`.
 
@@ -63,14 +63,12 @@
 
 ### Task 4: Add CI and manual production release
 
-**Files:** Create `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, `.github/workflows/deploy.yml`, `deploy/compose.yaml`, `tests/test_deploy_contract.py`.
+**Files:** Create `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `deploy/compose.yaml`.
 
 **Interfaces:** CI runs without Discord secrets. Publish tags `ghcr.io/themilitaryhub/rentron:sha-<commit>` only from `main`. Manual deploy accepts a `main` commit SHA, validates it, pulls that tag, and recreates only Rentron using the VM's Compose project.
 
-- [ ] Write failing contract checks for branch/tag validation, separate service and state, no published API port, and no token in workflow.
-- [ ] Run them and verify expected failures.
-- [ ] Implement workflows and Compose file. Constrain self-hosted runner labels or use the known TVP runner after checking its VM placement.
-- [ ] Run contract checks, parse workflows/Compose, and build image.
+- [ ] Implement workflows and Compose file. Publish only after CI passes. Verify the self-hosted runner is `maynard-doc-vm` at deployment time.
+- [ ] Parse Compose config and validate workflow syntax. Build and smoke-test the image.
 - [ ] Commit explicit paths.
 
 ### Task 5: Document branch promotion, VM setup, and guided cutover

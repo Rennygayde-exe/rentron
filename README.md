@@ -72,6 +72,10 @@ refuses to act when the name is ambiguous.
 python bot.py
 ```
 
+## Container development and deployment
+
+Work on the `local` branch and promote code through `dev` to `main`. GitHub Actions tests and builds every branch; a successful `main` build publishes a commit-tagged image. Production deployment to `maynard-doc-vm` is a separate manual workflow. See the [development and VM guide](docs/deployment.md) and [guided Discord cutover](docs/discord-cutover.md). The Discord bot token is reset and installed by an administrator on the VM, never by CI.
+
 ### As a service
 
 ```ini

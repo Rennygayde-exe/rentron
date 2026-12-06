@@ -1,0 +1,28 @@
+name: rentron
+
+services:
+  rentron:
+    image: ${RENTRON_IMAGE:?Set RENTRON_IMAGE to a tested GHCR image tag}
+    init: true
+    restart: unless-stopped
+    env_file:
+      - ${RENTRON_ENV_FILE:-/srv/rentron/.env}
+    environment:
+      APPLICATIONS_DB_PATH: /state/applications.db
+      XP_DB_PATH: /state/xp.db
+      FEEDBACK_DB_PATH: /state/data/feedback_panels.db
+      RESOURCE_DB: /state/data/resources.db
+      WHITELIST_DB_PATH: /state/data/whitelist.db
+      BOT_CONTROL_HOST: 127.0.0.1
+    volumes:
+      - ${RENTRON_STATE_DIR:-/srv/rentron/state}:/state
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,socket; socket.create_connection(('127.0.0.1', int(os.getenv('BOT_CONTROL_PORT', '8765'))), 5).close()"
+      interval: 30s
+      timeout: 8s
+      start_period: 600s
+      retries: 3

@@ -1,0 +1,69 @@
+name: Deploy Rentron production
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit SHA already published from main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate image source
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Use a full lowercase commit SHA'; exit 1; }
+          git fetch origin main
+          git cat-file -e "${DEPLOY_SHA}^{commit}"
+          git merge-base --is-ancestor "$DEPLOY_SHA" origin/main
+          test "$(hostname -s)" = 'maynard-doc-vm'
+          test -f /srv/rentron/.env
+          test -d /srv/rentron/state
+      - name: Pull and recreate Rentron only
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          DOCKER_CONFIG=$(mktemp -d "${RUNNER_TEMP}/rentron-docker.XXXXXX")
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker --config "$DOCKER_CONFIG" login ghcr.io \
+            --username "$GITHUB_ACTOR" --password-stdin
+          export RENTRON_IMAGE="ghcr.io/themilitaryhub/rentron:sha-${DEPLOY_SHA}"
+          export RENTRON_ENV_FILE=/srv/rentron/.env
+          export RENTRON_STATE_DIR=/srv/rentron/state
+          sudo env DOCKER_CONFIG="$DOCKER_CONFIG" RENTRON_IMAGE="$RENTRON_IMAGE" \
+            RENTRON_ENV_FILE="$RENTRON_ENV_FILE" RENTRON_STATE_DIR="$RENTRON_STATE_DIR" \
+            docker compose -p rentron -f deploy/compose.yaml pull rentron
+          sudo env DOCKER_CONFIG="$DOCKER_CONFIG" RENTRON_IMAGE="$RENTRON_IMAGE" \
+            RENTRON_ENV_FILE="$RENTRON_ENV_FILE" RENTRON_STATE_DIR="$RENTRON_STATE_DIR" \
+            docker compose -p rentron -f deploy/compose.yaml up -d --no-deps --pull never rentron
+          for attempt in $(seq 1 144); do
+            status=$(sudo docker inspect --format '{{.State.Health.Status}}' rentron-rentron-1)
+            if [ "$status" = healthy ]; then
+              echo "Rentron is healthy: $RENTRON_IMAGE"
+              exit 0
+            fi
+            if [ "$status" = unhealthy ]; then
+              sudo docker logs --tail 80 rentron-rentron-1
+              exit 1
+            fi
+            sleep 5
+          done
+          sudo docker logs --tail 80 rentron-rentron-1
+          echo 'Rentron did not become healthy within 12 minutes'
+          exit 1
