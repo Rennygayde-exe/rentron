@@ -4,6 +4,8 @@
 
 Use `local` for ordinary code and push it to GitHub. Promote reviewed changes `local` → `dev` → `main` with pull requests or merges. `dev` is an integration branch for now; it does not deploy until a separate Discord test application, test server, and VM state exist. `main` publishes a GHCR image but does not deploy automatically. The exception for documentation and agent instruction files can be handled by repository administrators; GitHub's ordinary branch rules cannot safely permit direct pushes by file path alone. Keep required PR checks for code on both `dev` and `main`.
 
+In GitHub repository **Settings → Rules → Rulesets**, create a branch ruleset targeting `dev` and `main`. Require a pull request, require the `verify` status check from **Rentron CI**, and block force pushes and deletion. If administrators need to make the stated documentation/agent-file exception, grant them ruleset bypass and use it only for those files; GitHub cannot enforce that file restriction on the bypass itself. A normal PR remains the safer way to update documentation.
+
 The `Rentron CI` workflow runs standard-library tests and builds/imports the image without a Discord token. Its publish job runs only after checks pass on `main` and publishes `ghcr.io/themilitaryhub/rentron:sha-<40-character-commit>` and `:latest`. Production always uses a SHA tag, never `latest`.
 
 ## One-time VM preparation
