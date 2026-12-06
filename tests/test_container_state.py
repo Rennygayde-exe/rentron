@@ -40,6 +40,23 @@ class ContainerStateTests(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    def test_application_and_feedback_logs_survive_reinitialization(self):
+        root = Path(__file__).resolve().parent / f".tmp_{uuid4().hex}"
+        root.mkdir()
+        try:
+            app = root / "app"
+            app.mkdir()
+            state = root / "state"
+            entrypoint = load_entrypoint()
+            entrypoint.prepare_state(app, state)
+            (app / "application_errors.log").write_text("application error")
+            (app / "feedback_audit.log").write_text("feedback audit")
+            entrypoint.prepare_state(app, state)
+            self.assertEqual((state / "application_errors.log").read_text(), "application error")
+            self.assertEqual((state / "feedback_audit.log").read_text(), "feedback audit")
+        finally:
+            shutil.rmtree(root)
+
 
 if __name__ == "__main__":
     unittest.main()

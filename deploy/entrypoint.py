@@ -38,6 +38,17 @@ def prepare_state(app_dir: Path, state_dir: Path) -> None:
     else:
         data_link.symlink_to(state_dir / "data", target_is_directory=True)
 
+    for name in ("application_errors.log", "feedback_audit.log"):
+        log_link = app_dir / name
+        target = state_dir / name
+        if log_link.is_symlink():
+            if log_link.resolve() != target.resolve():
+                raise RuntimeError(f"{log_link} points outside Rentron state")
+        elif log_link.exists():
+            raise RuntimeError(f"{log_link} must be a link to persistent state")
+        else:
+            log_link.symlink_to(target)
+
 
 def main() -> None:
     app_dir = Path(os.getenv("RENTRON_APP_DIR", "/app"))

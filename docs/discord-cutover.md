@@ -11,13 +11,13 @@ The administrator performs every Developer Portal and secret-file step. Do not s
 
 ## 2. Prepare the new host without the token
 
-Complete [VM preparation](deployment.md#one-time-vm-preparation), merge/build the chosen `main` image, and confirm its CI and publish jobs succeeded. Keep the old bot running until a maintenance window. Tell staff that pending application and ticket state must be reviewed manually after cutover; XP and other local history will begin fresh.
+Complete [VM preparation](deployment.md#one-time-vm-preparation), merge/build the chosen `main` image, and confirm its CI and publish jobs succeeded. Run [the tokenless VM preflight](deployment.md#manual-production-release) for that SHA and resolve any failure before proceeding. Keep the old bot running until a maintenance window. Tell staff that pending application and ticket state must be reviewed manually after cutover; XP and other local history will begin fresh.
 
 ## 3. Rotate the token manually
 
 1. In Developer Portal → existing application → **Bot**, choose **Reset Token**. Discord may ask for a 2FA code. This immediately invalidates the prior token, so the old host loses access.
 2. Copy the new token once. On `maynard-doc-vm`, run `sudoedit /srv/rentron/.env` and set `DISCORD_BOT_TOKEN=<new token>` there. Save, then run `sudo chmod 600 /srv/rentron/.env`. Do not paste the token into a terminal command, shell history, Actions secret, issue, PR, or chat.
-3. Run **Deploy Rentron production** on branch `main` with the published full SHA. Watch the workflow and VM logs. The workflow uses the token from the VM file; it never reads or prints the token value.
+3. Run **Preflight or deploy Rentron production** on branch `main` in **deploy** mode with the same full SHA that passed preflight. Watch the workflow and VM logs. The workflow uses the token from the VM file; it never reads or prints the token value.
 
 ## 4. Verify with staff
 
