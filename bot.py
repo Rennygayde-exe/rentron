@@ -58,6 +58,8 @@ import subprocess
 import utils.usage_log as usage_log
 import utils.command_log as command_log
 import utils.bug_reporter as bug_reporter
+from utils.startup_gate import StartupGate
+from ctypes.util import find_library
 
 
 try:
@@ -106,6 +108,7 @@ control_site = None
 control_server_started = False
 _control_api_task = None
 _bug_reporter_task = None
+_startup_gate = StartupGate()
 
 
 @contextmanager
@@ -1192,11 +1195,12 @@ async def _attach_review_view_to_message(
 async def main():
     async with bot:
         await bot.start(TOKEN)
-@bot.event
-async def on_ready():
+async def _initialize_on_ready():
     init_db()
     print(f"Logged in as {bot.user}")
-    discord.opus.load_opus("/usr/lib/libopus.so")
+    opus = find_library("opus")
+    if opus:
+        discord.opus.load_opus(opus)
     print(">>> Opus loaded?", discord.opus.is_loaded())
 
     general.setup(bot.tree)
@@ -1280,7 +1284,14 @@ async def on_ready():
     )
     _bug_reporter_task.add_done_callback(lambda t: _log_background_task_exception(t, "bug_reporter.run"))
 
-    _bug_reporter_task.add_done_callback(lambda t: _log_background_task_exception(t, "bug_reporter.run"))
+
+@bot.event
+async def on_ready():
+    try:
+        await _startup_gate.run_once(_initialize_on_ready)
+    except Exception:
+        logger.exception("Rentron startup failed; closing the bot so the container can restart")
+        await bot.close()
 
 
 @bot.event
