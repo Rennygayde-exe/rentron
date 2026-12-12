@@ -112,3 +112,40 @@ For dev startup alerts, create a webhook in the private `#staff-bot-operations` 
 The first dated release heading in [CHANGELOG.md](../CHANGELOG.md) sets the version bundled into the image. Start each release on `local` with a heading of the form `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD`, followed by concise bullets describing the changes. Use patch for fixes, minor for compatible features, and major for breaking releases. When several PRs make up one release, add their notes to the same entry before promotion. Keep historical entries below the newest version. An optional `## [Unreleased]` section holds work in progress and is skipped by the alerts.
 
 Dev displays `vMAJOR.MINOR.PATCH-dev` and production displays `vMAJOR.MINOR.PATCH`. Both include the short SHA, so builds of the same version remain distinguishable. Promote the same release entry from `local` through `dev` to `main`. A startup alert shows the bundled release notes and links to the changelog at the exact image commit. Restarting the same image repeats its version and notes.
+
+## Emoji import limits and v0.2.0 rollout
+
+`EMOJI_IMPORT_MAX_ITEMS` controls the CSV, pasted and message item limit, including
+`/importemoji`. Valid values are 1–1000; absent or invalid settings use 50
+(invalid settings log a warning). The samples retain the default of 50.
+Full-server imports and CSV catalog exports consider the entire discovered list.
+CSV files remain limited to 64 KiB, and existing image, time, rate and Discord
+capacity checks still apply.
+
+The December 12 rollout uses separate host settings:
+
+| Environment | Private environment file | Item limit | Rollout state |
+|---|---|---|---|
+| Development | `/srv/rentron-dev/.env` on maynard-doc-fed | 75 | Loaded and verified in v0.2.0-dev |
+| Production | `/srv/rentron/.env` on maynard-doc-vm | 250 | Saved for the v0.2.0 production deployment; the prior running release still uses its old behavior |
+
+The production environment file was privately backed up before setting the key
+to 250. Editing this file does not update an existing container. The normal
+production release workflow recreates the Rentron container with the updated
+environment when the reviewed `dev` → `main` promotion deploys. A plain
+`docker restart` or cog reload cannot load a changed Compose environment file.
+
+After deployment, verify the exact main SHA, successful CI/deployment, container
+health and completed Discord command sync. Check only the nonsecret setting and
+its parser in the running production container:
+
+```bash
+sudo docker exec -e PYTHONPATH=/app rentron-rentron-1 python -c 'import os; from utils.emoji_import import import_max_items; print("EMOJI_IMPORT_MAX_ITEMS=" + os.getenv("EMOJI_IMPORT_MAX_ITEMS", "unset")); print("effective_item_limit=" + str(import_max_items()))'
+```
+
+Both values must be 250. In TMH, `/yoink server_id:<source-ID> export_csv:true`
+should return a private CSV and state the 250-item upload limit. Keep the header,
+trim a populated catalog and test its private import preview; 251-item CSV,
+pasted and message submissions must be rejected. Confirm before creating emoji.
+Post the [staff update](emoji-csv-update-staff-post.md) only after these rollout
+checks. Production merging and deployment remain separate from preparing the PR.

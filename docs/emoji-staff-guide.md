@@ -1,10 +1,12 @@
 # Custom emoji: staff guide
 
-**Release availability:** this guide covers the expanded emoji workflow validated
-with Rennybot_Dev in **tmh_dev**. Command availability follows the server's deployed
-release. Confirm production deployment is healthy before posting the
-[production announcement](emoji-staff-post-prod.md). `/clearemojis` remains dev-only
-before and after production promotion.
+**Release availability:** CSV export and configurable import limits are deployed
+with Rennybot_Dev in **tmh_dev**, using a **75-item** import limit. Production's
+environment is prepared for **250 items** per CSV, pasted or message request;
+CSV export and the new limit become available after v0.2.0 deploys. Confirm the
+production image, health and active limit before posting the
+[production announcement](emoji-staff-post-prod.md) or
+[short update](emoji-csv-update-staff-post.md). `/clearemojis` remains dev-only.
 
 Use this guide for the current emoji tools. The older Word manuals describe the
 earlier `/importemoji` command; this guide covers the expansion.
@@ -73,8 +75,10 @@ https://cdn.discordapp.com/emojis/123456789012345679.gif,
 CSV URLs must use `https://cdn.discordapp.com/emojis/ID.ext` or
 `https://media.discordapp.net/emojis/ID.ext`. Supported link extensions are png,
 gif, webp, jpg and jpeg. Raw IDs and message links belong in their own modes, not
-the CSV `url` column. CSVs allow up to 50 rows and 64 KiB. Pasted and message
-submissions also allow up to 50 items; image data must fit Discord's 256 KiB limit.
+the CSV `url` column. CSVs must be at most 64 KiB. The configured import limit
+applies to CSV rows, pasted items and message emoji: **75 in dev**, and **250 in
+production after this release deploys**. The bot's default is 50 when no setting
+is provided. Image data must fit Discord's 256 KiB limit.
 
 ### A server ID
 
@@ -82,9 +86,31 @@ The bot fetches the source's current emoji if it belongs to that server. Otherwi
 it tries Discord's official guild preview, available for Discoverable servers.
 Some servers cannot be read this way; use pasted emoji, CDN links or CSV instead.
 
-This mode considers the full discovered list, including more than 50 emoji.
+This mode considers the full discovered list, beyond the item limit for CSV,
+pasted and message submissions.
 Its preview shows the source name, static/animated totals, duplicates and free
 destination slots. You cannot combine `server_id` with `name` or `channel`.
+
+### Export a server list, choose emoji, then import
+
+```text
+/yoink server_id:<source-server-ID> export_csv:true
+```
+
+The bot returns a private CSV download with each discovered emoji's URL and
+original name. Animated emoji use GIF URLs. The download includes the entire
+catalog, sorted by name, and creates no emoji or import progress. The same source
+access requirements apply as server-ID import: bot membership or an accessible
+Discoverable preview. An empty source produces a header-only CSV.
+
+1. Open the CSV and delete rows you do not want. You can edit the retained names.
+2. Keep the `url,name` header and save as UTF-8 CSV.
+3. Keep each file within the import item limit and 64 KiB. Split larger selections
+   into multiple uploads.
+4. Upload with `/yoink csv:`, review the private preview, then press **Import**.
+
+`export_csv:true` only works alongside `server_id`. Both you and the bot still
+need Manage Expressions. The export response shows the active import item limit.
 
 ## Preview and results
 
@@ -129,4 +155,5 @@ can reimport a source after its destination emoji has been deleted. This command
 is locked to the dev bot and server and is not a production cleanup tool.
 
 [Production staff post](emoji-staff-post-prod.md) (publish only after healthy production deployment) ·
+[CSV export update](emoji-csv-update-staff-post.md) ·
 [Earlier dev testing post](emoji-staff-post.md) · [Technical details](../README.md#importing-custom-emoji)
