@@ -1,8 +1,10 @@
 # Custom emoji: staff guide
 
-**Availability, December 12, 2026:** the expanded `/yoink` workflow is live on
-Rennybot_Dev in **tmh_dev**. Production rollout is pending. `/clearemojis` is a
-dev-only command and remains unavailable in production.
+**Release availability:** this guide covers the expanded emoji workflow validated
+with Rennybot_Dev in **tmh_dev**. Command availability follows the server's deployed
+release. Confirm production deployment is healthy before posting the
+[production announcement](emoji-staff-post-prod.md). `/clearemojis` remains dev-only
+before and after production promotion.
 
 Use this guide for the current emoji tools. The older Word manuals describe the
 earlier `/importemoji` command; this guide covers the expansion.
@@ -47,7 +49,7 @@ You and the bot must both be able to view the source channel and read its histor
 private-thread membership or Manage Threads may also be required.
 
 `/importemoji message:<link-or-ID> channel:<optional-channel>` remains compatible.
-On dev it uses the same private preview and confirmed import flow as `/yoink`.
+In the expanded release it uses the same private preview and confirmed import flow as `/yoink`.
 
 ### A CSV attachment
 
@@ -126,4 +128,5 @@ can leave items for another run. Imported-source history is retained, and `/yoin
 can reimport a source after its destination emoji has been deleted. This command
 is locked to the dev bot and server and is not a production cleanup tool.
 
-[Copy-ready staff post](emoji-staff-post.md) · [Technical details](../README.md#importing-custom-emoji)
+[Production staff post](emoji-staff-post-prod.md) (publish only after healthy production deployment) ·
+[Earlier dev testing post](emoji-staff-post.md) · [Technical details](../README.md#importing-custom-emoji)
