@@ -1,5 +1,7 @@
 import asyncio
+import csv
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +57,63 @@ class Guild:
 
 
 class ParseTests(unittest.TestCase):
+    def test_export_flag_requires_server_mode(self):
+        self.assertEqual(imp.validate_mode(server_id=str(SERVER_ID), export_csv=True), "server_id")
+        for kwargs in [{}, {"emojis": URL}, {"csv": object()}, {"message": "100"},
+                       {"server_id": str(SERVER_ID), "name": "wave"},
+                       {"server_id": str(SERVER_ID), "channel": object()}]:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                imp.validate_mode(export_csv=True, **kwargs)
+        self.assertEqual(imp.validate_mode(emojis=URL, export_csv=False), "emojis")
+
+    def test_export_csv_preserves_names_urls_order_and_round_trips(self):
+        data = imp.serialize_emoji_csv([
+            emoji(ID2, "Wave", True), emoji(ID, "Wave"), emoji(ID + 2, "dance"),
+            emoji(ID + 3, None)])
+        rows = list(csv.reader(io.StringIO(data.decode("utf-8"))))
+        self.assertEqual(rows, [
+            ["url", "name"],
+            [f"https://cdn.discordapp.com/emojis/{ID + 2}.png", "dance"],
+            [f"https://cdn.discordapp.com/emojis/{ID + 3}.png", f"emoji_{ID + 3}"],
+            [URL, "Wave"],
+            [f"https://cdn.discordapp.com/emojis/{ID2}.gif", "Wave"],
+        ])
+        parsed = imp.parse_csv(data)
+        self.assertEqual([c.source_id for c in parsed], [ID + 2, ID + 3, ID, ID2])
+        self.assertEqual([c.name for c in parsed], ["dance", f"emoji_{ID + 3}", "Wave", "Wave"])
+        self.assertTrue(all(not c.error for c in parsed))
+
+    def test_export_csv_quotes_metadata_and_handles_empty_or_large_catalog(self):
+        data = imp.serialize_emoji_csv([emoji(ID, 'original,"name')])
+        self.assertEqual(list(csv.reader(io.StringIO(data.decode())))[1][1], 'original,"name')
+        self.assertEqual(imp.serialize_emoji_csv([]), b"url,name\n")
+        data = imp.serialize_emoji_csv([emoji(ID + n, "x" * 32) for n in range(800)])
+        self.assertGreater(len(data), imp.MAX_CSV_BYTES)
+        self.assertEqual(len(list(csv.reader(io.StringIO(data.decode())))), 801)
+
+    def test_import_limit_configuration_defaults_and_valid_values(self):
+        self.assertEqual(imp.import_max_items({}), 50)
+        for value in ["1", "50", "200", "1000", " 75 "]:
+            with self.subTest(value=value):
+                self.assertEqual(imp.import_max_items({"EMOJI_IMPORT_MAX_ITEMS": value}), int(value))
+
+    def test_invalid_import_limit_warns_and_uses_default(self):
+        for value in ["", "0", "-1", "1001", "1.5", "abc"]:
+            with self.subTest(value=value), self.assertLogs("utils.emoji_import", level="WARNING"):
+                self.assertEqual(imp.import_max_items({"EMOJI_IMPORT_MAX_ITEMS": value}), 50)
+
+    def test_configurable_parser_limits_and_unchanged_csv_size_limit(self):
+        text = " ".join(str(ID + n) for n in range(61))
+        data = ("url,name\n" + "".join(
+            f"https://cdn.discordapp.com/emojis/{ID + n}.png,wave_{n}\n" for n in range(61))).encode()
+        self.assertEqual(len(imp.parse_pasted(text, max_items=61)), 61)
+        self.assertEqual(len(imp.parse_csv(data, max_items=61)), 61)
+        for parse, value in [(imp.parse_pasted, text), (imp.parse_csv, data)]:
+            with self.subTest(parser=parse.__name__), self.assertRaisesRegex(ValueError, "at most 60"):
+                parse(value, max_items=60)
+        with self.assertRaisesRegex(ValueError, "64 KiB"):
+            imp.parse_csv(b"url,name\n" + b" " * 65536, max_items=1000)
+
     def test_server_mode_is_exclusive_and_rejects_unrelated_modifiers(self):
         self.assertEqual(imp.validate_mode(server_id=str(SERVER_ID)), "server_id")
         for kwargs in [{"emojis": URL}, {"message": "123"}, {"csv": object()},
@@ -500,6 +559,60 @@ class InteractionTests(unittest.IsolatedAsyncioTestCase):
         await self.click(view)
         self.assertEqual(len(self.guild.calls), 1)
 
+    async def test_raised_environment_limit_reaches_all_modes_and_preparation(self):
+        from commands.emoji_import import EmojiImport
+        with patch.dict(os.environ, {"EMOJI_IMPORT_MAX_ITEMS": "75"}):
+            self.cog = EmojiImport(self.bot, store=self.store)
+        self.guild.emoji_limit = 100
+        pasted = " ".join(str(ID + n) for n in range(75))
+        markup = " ".join(f"<:wave_{n}:{ID + n}>" for n in range(75))
+        data = ("url,name\n" + "".join(
+            f"https://cdn.discordapp.com/emojis/{ID + n}.png,wave_{n}\n" for n in range(75))).encode()
+        self.channel.message.content = markup
+        for kwargs in [{"emojis": pasted}, {"message": "100"},
+                       {"csv": NS(size=len(data), read=AsyncMock(return_value=data))}]:
+            with self.subTest(mode=next(iter(kwargs))):
+                ctx = await self.invoke(**kwargs)
+                view = self.view(ctx)
+                self.assertIsNotNone(view, ctx.followup.messages[-1][0])
+                self.assertEqual(len(view.items), 75)
+                self.assertTrue(all(i.status == "ready" for i in view.items))
+        await self.click(view)
+        self.assertEqual(len(self.guild.calls), 75)
+
+    async def test_seventy_six_items_exceed_configured_seventy_five_limit(self):
+        from commands.emoji_import import EmojiImport
+        with patch.dict(os.environ, {"EMOJI_IMPORT_MAX_ITEMS": "75"}):
+            self.cog = EmojiImport(self.bot, store=self.store)
+        pasted = " ".join(str(ID + n) for n in range(76))
+        self.channel.message.content = " ".join(f"<:wave_{n}:{ID + n}>" for n in range(76))
+        data = ("url,name\n" + "".join(
+            f"https://cdn.discordapp.com/emojis/{ID + n}.png,wave_{n}\n" for n in range(76))).encode()
+        with patch.object(imp, "download", side_effect=AssertionError("over-limit input downloaded")):
+            for kwargs in [{"emojis": pasted}, {"message": "100"},
+                           {"csv": NS(size=len(data), read=AsyncMock(return_value=data))}]:
+                with self.subTest(mode=next(iter(kwargs))):
+                    ctx = await self.invoke(**kwargs)
+                    self.assertIsNone(self.view(ctx))
+                    self.assertIn("at most 75", ctx.followup.messages[-1][0])
+        self.assertEqual(self.guild.calls, [])
+
+    async def test_lower_environment_limit_rejects_all_modes_before_download(self):
+        from commands.emoji_import import EmojiImport
+        with patch.dict(os.environ, {"EMOJI_IMPORT_MAX_ITEMS": "1"}):
+            self.cog = EmojiImport(self.bot, store=self.store)
+        data = f"url,name\n{URL},wave\n{URL},dance\n".encode()
+        self.channel.message.content = f"<:wave:{ID}> <:dance:{ID2}>"
+        with patch.object(imp, "download", AsyncMock()) as download:
+            for kwargs in [{"emojis": f"{ID} {ID2}"}, {"message": "100"},
+                           {"csv": NS(size=len(data), read=AsyncMock(return_value=data))}]:
+                with self.subTest(mode=next(iter(kwargs))):
+                    ctx = await self.invoke(**kwargs)
+                    self.assertIsNone(self.view(ctx))
+                    self.assertIn("at most 1", ctx.followup.messages[-1][0])
+            download.assert_not_awaited()
+        self.assertEqual(self.guild.calls, [])
+
     async def test_raw_id_batch_uses_existing_preview_animation_and_duplicate_mapping(self):
         with patch.object(imp, "download", AsyncMock(return_value=(image_bytes(True), True))):
             ctx = await self.invoke(emojis=f"{ID}, {ID2}, {ID}")
@@ -522,6 +635,97 @@ class InteractionTests(unittest.IsolatedAsyncioTestCase):
         self.bot.fetch_guild_preview = AsyncMock(return_value=NS(
             id=SERVER_ID, name=name, emojis=list(emojis), features=["DISCOVERABLE"]))
         return source
+
+    async def test_export_is_private_metadata_only_and_preserves_import_state(self):
+        from commands.emoji_import import EmojiImport
+        with patch.dict(os.environ, {"EMOJI_IMPORT_MAX_ITEMS": "1"}):
+            self.cog = EmojiImport(self.bot, store=self.store)
+        self.server_source([emoji(ID + n, f"wave_{n}") for n in range(61)],
+                           name="**Source** @everyone")
+        self.store.record(self.guild.id, ID, 777)
+        self.store.record_server_cursor(self.guild.id, SERVER_ID, ID2)
+        self.guild.fetch_emojis = AsyncMock(side_effect=AssertionError("export fetched destination emoji"))
+        with patch("commands.emoji_import.prepare", side_effect=AssertionError("export prepared an import")), \
+                patch.object(imp, "download", side_effect=AssertionError("export downloaded an image")):
+            ctx = await self.invoke(server_id=str(SERVER_ID), export_csv=True)
+        body, payload = ctx.followup.messages[-1]
+        self.assertTrue(payload["ephemeral"])
+        self.assertFalse(payload["allowed_mentions"].everyone)
+        self.assertIn(r"\*\*Source\*\*", body)
+        self.assertIn(str(SERVER_ID), body)
+        self.assertIn("61", body)
+        self.assertIn("at most 1 emoji", body)
+        self.assertIn("64 KiB", body)
+        self.assertIsNone(self.view(ctx))
+        self.assertEqual(payload["file"].filename, f"emoji-{SERVER_ID}.csv")
+        rows = list(csv.DictReader(io.StringIO(payload["file"].fp.getvalue().decode())))
+        self.assertEqual(len(rows), 61)
+        self.assertEqual({row["name"] for row in rows}, {f"wave_{n}" for n in range(61)})
+        self.assertEqual(self.guild.calls, [])
+        self.assertEqual(self.store.mappings(self.guild.id), {ID: 777})
+        self.assertEqual(self.store.server_cursor(self.guild.id, SERVER_ID), ID2)
+
+    async def test_export_discoverable_fallback_and_empty_catalog(self):
+        for joined in [False, True]:
+            with self.subTest(joined=joined):
+                source = self.server_source([emoji(ID)], joined=joined)
+                if joined:
+                    source.fetch_emojis.side_effect = discord.Forbidden(NS(status=403, reason="denied"), "denied")
+                ctx = await self.invoke(server_id=str(SERVER_ID), export_csv=True)
+                body, payload = ctx.followup.messages[-1]
+                self.assertIn("guild preview", body)
+                self.assertEqual(len(imp.parse_csv(payload["file"].fp.getvalue())), 1)
+        self.server_source([])
+        ctx = await self.invoke(server_id=str(SERVER_ID), export_csv=True)
+        body, payload = ctx.followup.messages[-1]
+        self.assertIn("no custom emoji", body.lower())
+        self.assertEqual(payload["file"].fp.getvalue(), b"url,name\n")
+        self.assertEqual(self.guild.calls, [])
+
+    async def test_export_errors_are_private_and_do_not_include_file(self):
+        self.server_source([], joined=False)
+        self.bot.fetch_guild_preview.side_effect = discord.NotFound(NS(status=404, reason="missing"), "missing")
+        cases = [{"server_id": str(SERVER_ID)}, {"server_id": "invalid"}, {"emojis": URL},
+                 {"csv": NS(size=0, read=AsyncMock())}, {"message": "100"}]
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs):
+                ctx = await self.invoke(export_csv=True, **kwargs)
+                body, payload = ctx.followup.messages[-1]
+                self.assertTrue(body)
+                self.assertTrue(payload["ephemeral"])
+                self.assertNotIn("file", payload)
+        self.assertEqual(self.guild.calls, [])
+        self.assertEqual(self.channel.fetches, [])
+
+    async def test_export_requires_requester_and_bot_permissions_before_lookup(self):
+        self.server_source([emoji(ID)])
+        for uid in [42, 99]:
+            with self.subTest(uid=uid):
+                self.guild.members[uid].guild_permissions.manage_expressions = False
+                ctx = await self.invoke(server_id=str(SERVER_ID), export_csv=True)
+                self.assertIn("Manage Expressions", ctx.followup.messages[-1][0])
+                self.assertNotIn("file", ctx.followup.messages[-1][1])
+                self.guild.members[uid].guild_permissions.manage_expressions = True
+        self.bot.get_guild.assert_not_called()
+
+    async def test_export_edit_csv_then_confirm_import_keeps_selected_animated_name(self):
+        self.server_source([emoji(ID, "wave"), emoji(ID2, "dance", True)])
+        exported = await self.invoke(server_id=str(SERVER_ID), export_csv=True)
+        data = exported.followup.messages[-1][1]["file"].fp.getvalue()
+        selected = [row for row in csv.DictReader(io.StringIO(data.decode())) if row["name"] == "dance"]
+        edited = io.StringIO(newline="")
+        writer = csv.DictWriter(edited, fieldnames=["url", "name"])
+        writer.writeheader()
+        writer.writerows(selected)
+        data = edited.getvalue().encode()
+        with patch.object(imp, "download", AsyncMock(return_value=(image_bytes(True), True))):
+            ctx = await self.invoke(csv=NS(size=len(data), read=AsyncMock(return_value=data)))
+        self.assertEqual(self.guild.calls, [])
+        await self.click(self.view(ctx))
+        self.assertEqual(len(self.guild.calls), 1)
+        self.assertEqual(self.guild.emojis[0].name, "dance")
+        self.assertTrue(self.guild.emojis[0].animated)
+        self.assertEqual(set(self.store.mappings(self.guild.id)), {ID2})
 
     async def test_joined_server_uses_current_list_and_private_capacity_preview(self):
         source = self.server_source([emoji(ID, "wave"), emoji(ID2, "dance", True)])
