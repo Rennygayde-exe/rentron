@@ -1048,6 +1048,7 @@ async def load_extensions():
     await bot.load_extension("commands.role_panels")
     await bot.load_extension("commands.calendar_view")
     await bot.load_extension("commands.emoji_import")
+    await bot.load_extension("commands.emoji_clear")
     await bot.load_extension("commands.resource_submit")
     
     

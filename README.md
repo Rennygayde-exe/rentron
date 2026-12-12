@@ -141,6 +141,29 @@ server discovery, static and animated imports,
 Cancel/timeout, permission denial, duplicate skips and delete/reimport. Confirm restart
 persistence and private result visibility. Production merge/deployment stays with Stephanie.
 
+### Clear the dev emoji library
+
+In **tmh_dev**, run `/clearemojis` to preview clearing all custom static and animated
+emoji. Both you and Rennybot_Dev need **Manage Expressions**. The private preview
+shows the server and counts; only its initiating user can choose **Delete all** or
+**Cancel**. Deletion cannot be undone. Cancel or a two-minute preview timeout deletes
+nothing. An empty library gets an informational response.
+
+This command is registered only for the pinned dev bot and server. The bot identity,
+dev configuration, target server and emoji ownership are checked before deletion;
+it cannot be used to clear the production server. There is no target-server option.
+
+Clearing shares `/yoink`'s server lock. Wait for any pending import or clear to settle
+before trying again. Confirmation rechecks permissions and the live library; if new
+emoji appeared, start a fresh preview. Only approved emoji are deleted. A two-minute
+work deadline or rate limit can leave items for another run, and an accepted deletion
+may settle later in the background while the server remains locked. Private per-item
+results and a late update report what happened; large reports are attached as text.
+
+Import mappings and preparation cursors are retained. `/yoink` can reimport a source
+once its mapped destination emoji has been deleted; failed/surviving deletions keep
+their duplicate protection. Deploying this command does not itself clear any emoji.
+
 ## Layout
 
 ```
