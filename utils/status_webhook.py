@@ -4,9 +4,17 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+CHANGELOG_PATH = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
+RELEASE_SECTION = re.compile(
+    r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}\n(.*?)(?=^## |\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+DISCORD_MESSAGE_LIMIT = 2000
 
 
 class WebhookError(Exception):
@@ -33,15 +41,43 @@ def validate_webhook_url(url):
     return url
 
 
+def _read_release():
+    try:
+        changelog = CHANGELOG_PATH.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return "", ""
+    section = RELEASE_SECTION.search(changelog)
+    if section is None:
+        return "", ""
+    version, notes = section.groups()
+    return version, notes.strip()
+
+
 def build_payload(event, image):
     if event not in {"startup", "deploy"}:
         raise WebhookError("Unknown status event")
-    match = re.search(r":sha-([0-9a-f]{40})$", image or "")
+    match = re.search(r":(dev-)?sha-([0-9a-f]{40})\Z", image or "")
     if not match:
         raise WebhookError("Release image SHA is missing or invalid")
-    label = "Bot started and ready" if event == "startup" else "Production deploy healthy"
+    dev_prefix, sha = match.groups()
+    environment = "Development" if dev_prefix else "Production"
+    label = "Bot started and ready" if event == "startup" else f"{environment} deploy healthy"
+    version, notes = _read_release()
+    build = f"`{sha[:12]}`"
+    if version:
+        suffix = "-dev" if dev_prefix else ""
+        build = f"`v{version}{suffix}` · {build}"
+    content = f"Rentron: {label} ({build})."
+    if event == "startup" and notes:
+        link = f"\n\n[Full changelog](<https://github.com/TheMilitaryHub/rentron/blob/{sha}/CHANGELOG.md>)"
+        content += "\n\n"
+        budget = DISCORD_MESSAGE_LIMIT * 2 - len((content + link).encode("utf-16-le"))
+        encoded_notes = notes.encode("utf-16-le")
+        if len(encoded_notes) > budget:
+            notes = encoded_notes[:budget - 2].decode("utf-16-le", errors="ignore").rstrip() + "…"
+        content += notes + link
     return {
-        "content": f"Rentron: {label} (`{match.group(1)[:12]}`).",
+        "content": content,
         "allowed_mentions": {"parse": []},
     }
 

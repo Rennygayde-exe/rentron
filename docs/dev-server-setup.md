@@ -2,6 +2,8 @@
 
 The production JSON export is an inventory, not a restorable backup. Use `deploy/bootstrap_dev_server.py` to create a small test layout with fresh Discord IDs. The existing `/restore` command is not suitable for this: it copies production permission values and does not translate old role IDs in channel overwrites.
 
+This page records the **initial bootstrap**. The larger production role and channel structure was subsequently mirrored into `tmh_dev`; see [dev-server-mirror.md](dev-server-mirror.md) and [dev-entry-gate.md](dev-entry-gate.md) before changing the current server. Do not rerun the bootstrap just to reconcile a channel mismatch.
+
 ## 1. Create the Discord resources
 
 1. The separate **tmh_dev** server already exists; its server ID is `1580067605975269486`. Keep it invite-only.
