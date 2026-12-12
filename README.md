@@ -31,7 +31,7 @@
 | **Calendar** | Google Calendar view via a service account |
 | **Minecraft** | Whitelist management and top-balance role sync |
 | **Resources** | Airtable-backed resource directory with a submission flow |
-| **Emoji** | `/yoink` previews custom emoji imports from pasted emoji/raw IDs/CDN links, messages, CSV, or a server ID; `/importemoji` remains available |
+| **Emoji** | `/yoink` previews custom emoji imports from pasted emoji/raw IDs/CDN links, messages, CSV, or a server ID, and exports server emoji as editable CSV; `/importemoji` remains available |
 
 ## Importing custom emoji
 
@@ -64,6 +64,7 @@ Examples (replace the example IDs with real Discord IDs):
 /yoink message:333333333333333333 channel:#emoji-source
 /yoink csv:<attach emoji-list.csv>
 /yoink server_id:223456789012345678
+/yoink server_id:223456789012345678 export_csv:true
 ```
 
 Pasted lists may use spaces, commas or newlines and may mix raw emoji IDs, custom
@@ -88,7 +89,7 @@ source. `name` and `channel` cannot be used with `server_id`.
 
 The server preview identifies the source name/ID, total/static/animated emoji,
 duplicates and destination static/animated slots available at preview time. It
-includes **all discovered emoji**, beyond the 50-item limit for other inputs, and
+includes **all discovered emoji**, beyond the configured item limit for other inputs, and
 imports every ready item you confirm. Names and animation use the same validation,
 name-conflict suffixes and image-data checks. Empty sources show zero counts and
 an explanation without an Import button.
@@ -103,6 +104,23 @@ separate for each destination/source server pair, rotates past attempted images
 so slow or failing early images cannot permanently block later sources. Cancelling
 a preview creates nothing, though the preparation cursor may advance. Freeing
 destination slots allows previously capacity-limited items to become eligible.
+
+To choose only some emoji from a server, run
+`/yoink server_id:<source-server-ID> export_csv:true`. The bot privately attaches
+`emoji-<server-ID>.csv` containing the full discovered list, sorted by name then
+ID, with each emoji's Discord CDN URL and original name. Animated emoji use `.gif`
+URLs; static emoji use `.png`. Discovery has the same bot membership or
+Discoverable preview requirements as server import. Export uses metadata only,
+so it creates no emoji and does not advance import progress. An empty server
+returns a header-only CSV.
+
+Delete rows you do not want, optionally edit the names, keep the `url,name`
+header, and save as UTF-8 CSV. Upload the edited file with `/yoink csv:` and
+review its normal private preview before confirming. The export includes the
+whole catalog even when it is larger than the upload limits; split your edited
+selection into files within the configured item limit and 64 KiB each.
+`export_csv:true` requires `server_id` and cannot be combined with other inputs,
+`name`, or `channel`. Both you and the bot still need Manage Expressions.
 
 CSV attachments must be UTF-8, at most 64 KiB, with exactly these headers (either
 order). Each nonblank row contains one Discord emoji CDN URL and a name:
@@ -122,7 +140,26 @@ to 2–32 ASCII letters, digits or underscores; a name with no usable characters
 rejected. Conflicts use deterministic `_2`, `_3`, … suffixes. Invalid CSV rows are
 identified by row number in the preview; Import confirms only valid ready rows.
 Malformed headers/CSV reject the submission. Pasted, message and CSV requests allow
-at most 50 items each; server-ID discovery considers the full fetched list.
+at most 50 items each by default; server-ID discovery considers the full fetched list.
+
+Operators can change the per-request limit with `EMOJI_IMPORT_MAX_ITEMS` in the
+bot's environment file, for example:
+
+```dotenv
+EMOJI_IMPORT_MAX_ITEMS=200
+```
+
+The setting accepts integers from 1 through 1000 and is read from the process
+environment when the emoji command cog loads. Restart the bot after editing its
+environment file; Docker deployments must recreate the container to load the change.
+An unset value defaults to 50; invalid values log a warning and fall back to 50.
+It applies consistently to pasted, message and CSV inputs, including
+`/importemoji`. The export response shows the active upload limit. Full-server
+imports and exports always consider the whole discovered list. Larger batches
+still use the same 64 KiB CSV size limit, work budgets, rate handling and Discord
+capacity checks, so raising the item limit does not guarantee every item can be
+imported in one run. Configure development and production independently.
+
 Images must be at most 256 KiB. Large private reports are attached as text so every
 item remains visible. Preview preparation and creation each have a two-minute work
 budget for the command's wait; slow CDN responses or Discord rate limits may require
