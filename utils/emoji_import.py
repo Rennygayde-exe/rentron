@@ -229,7 +229,8 @@ class ImportStore:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
-                raise RuntimeError("An emoji import is already in progress in this server. Try again shortly.") from exc
+                raise RuntimeError("An emoji import or clear is already in progress in this server. "
+                                   "Wait for the pending operation to finish, then try again.") from exc
             try:
                 yield
             finally:
