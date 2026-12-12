@@ -5,6 +5,7 @@ import csv
 import fcntl
 import io
 import logging
+import os
 import re
 import sqlite3
 from contextlib import closing, contextmanager
@@ -26,6 +27,20 @@ MAX_RATE_WAIT = 20.0
 CREATE_PAUSE = 1.0
 log = logging.getLogger(__name__)
 _background_tasks = set()
+
+
+def import_max_items(config=None) -> int:
+    """Load the operator's per-request limit; malformed settings keep the default."""
+    config = os.environ if config is None else config
+    value = config.get("EMOJI_IMPORT_MAX_ITEMS")
+    if value is None:
+        return MAX_ITEMS
+    if re.fullmatch(r"[0-9]{1,4}", value.strip()):
+        limit = int(value)
+        if 1 <= limit <= 1000:
+            return limit
+    log.warning("EMOJI_IMPORT_MAX_ITEMS must be an integer from 1 to 1000; using %s", MAX_ITEMS)
+    return MAX_ITEMS
 
 
 def _retain(task):
@@ -78,18 +93,33 @@ class ServerContext:
     free_animated: int
 
 
-def validate_mode(*, emojis=None, message=None, csv=None, server_id=None, name=None, channel=None):
+def validate_mode(*, emojis=None, message=None, csv=None, server_id=None, name=None, channel=None,
+                  export_csv=False):
     modes = {"emojis": emojis, "message": message, "csv": csv, "server_id": server_id}
     supplied = [key for key, value in modes.items() if value is not None]
     if len(supplied) != 1 or (isinstance(modes[supplied[0]], str)
                               and not modes[supplied[0]].strip()):
         raise ValueError("Supply exactly one input: emojis, message, csv, or server_id.")
     mode = supplied[0]
+    if export_csv and mode != "server_id":
+        raise ValueError("The export_csv option is only supported with server_id.")
     if name is not None and mode != "emojis":
         raise ValueError("A name override is only supported for one pasted emoji.")
     if channel is not None and mode != "message":
         raise ValueError("The channel option is only supported with a message reference.")
     return mode
+
+
+def serialize_emoji_csv(emojis) -> bytes:
+    """Export the complete metadata list in the existing import format."""
+    rows = [(CDN.format(id=e.id, ext="gif" if e.animated else "png"),
+             e.name or f"emoji_{e.id}", e.id) for e in emojis]
+    rows.sort(key=lambda row: (row[1].casefold(), row[2]))
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["url", "name"])
+    writer.writerows((url, name) for url, name, _ in rows)
+    return output.getvalue().encode("utf-8")
 
 
 def safe_name(raw: str, taken: set[str]) -> str:
@@ -123,7 +153,7 @@ def _bounded(candidates, *, max_items=MAX_ITEMS):
     return candidates
 
 
-def parse_pasted(text: str, name: str | None = None) -> list[Candidate]:
+def parse_pasted(text: str, name: str | None = None, *, max_items=MAX_ITEMS) -> list[Candidate]:
     candidates = []
     # Match complete tokens so an untrusted URL cannot be accepted by substring.
     for token in re.split(r"[\s,]+", text.strip()):
@@ -140,7 +170,7 @@ def parse_pasted(text: str, name: str | None = None) -> list[Candidate]:
             else:
                 eid = _cdn_id(token.strip("<>"))
             candidates.append(Candidate(eid, f"emoji_{eid}", f"item {len(candidates) + 1}"))
-    _bounded(candidates)
+    _bounded(candidates, max_items=max_items)
     if name is not None:
         if len(candidates) != 1:
             raise ValueError("A name override requires exactly one pasted emoji, before deduplication.")
@@ -149,7 +179,7 @@ def parse_pasted(text: str, name: str | None = None) -> list[Candidate]:
     return candidates
 
 
-def parse_csv(data: bytes) -> list[Candidate]:
+def parse_csv(data: bytes, *, max_items=MAX_ITEMS) -> list[Candidate]:
     if len(data) > MAX_CSV_BYTES:
         raise ValueError("CSV attachment exceeds 64 KiB.")
     try:
@@ -177,11 +207,11 @@ def parse_csv(data: bytes) -> list[Candidate]:
                 candidates.append(Candidate(eid, name, label))
             except ValueError as exc:
                 candidates.append(Candidate(eid, name, label, str(exc)))
-            if len(candidates) > MAX_ITEMS:
-                raise ValueError(f"Submit at most {MAX_ITEMS} emoji at a time.")
+            if len(candidates) > max_items:
+                raise ValueError(f"Submit at most {max_items} emoji at a time.")
     except csv.Error as exc:
         raise ValueError(f"Malformed CSV near row {reader.line_num}: {exc}") from exc
-    return _bounded(candidates)
+    return _bounded(candidates, max_items=max_items)
 
 
 class ImportStore:

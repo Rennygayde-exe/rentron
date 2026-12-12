@@ -13,8 +13,9 @@ from discord import Interaction, app_commands
 from discord.ext import commands
 
 from utils.emoji_import import (
-    Candidate, EMOJI_RE, ImportStore, MAX_CSV_BYTES, MAX_ITEMS, ServerContext,
-    discord_call, execute, parse_csv, parse_pasted, prepare, validate_mode,
+    Candidate, EMOJI_RE, ImportStore, MAX_CSV_BYTES, ServerContext,
+    discord_call, execute, import_max_items, parse_csv, parse_pasted, prepare,
+    serialize_emoji_csv, validate_mode,
 )
 
 log = logging.getLogger(__name__)
@@ -186,6 +187,7 @@ class EmojiImport(commands.Cog):
     def __init__(self, bot: commands.Bot, *, store=None):
         self.bot = bot
         self.store = store if store is not None else ImportStore(STORE_PATH)
+        self.max_items = import_max_items()
 
     async def _error(self, interaction, error):
         original = getattr(error, "original", error)
@@ -284,7 +286,7 @@ class EmojiImport(commands.Cog):
             ) from exc
 
     async def _start(self, interaction, *, emojis=None, message=None, csv=None, server_id=None,
-                     name=None, channel=None):
+                     name=None, channel=None, export_csv=False):
         await interaction.response.defer(ephemeral=True)
         view = None
         try:
@@ -292,20 +294,37 @@ class EmojiImport(commands.Cog):
             # planner's complete ready/skipped/rejected/deferred accounting.
             async with asyncio.timeout(60):
                 mode = validate_mode(emojis=emojis, message=message, csv=csv, server_id=server_id,
-                                     name=name, channel=channel)
+                                     name=name, channel=channel, export_csv=export_csv)
                 await self._destination_permissions(interaction)
                 source_channel_id, context, destination_emojis = None, None, None
                 if mode == "emojis":
-                    candidates = parse_pasted(emojis, name)
+                    candidates = parse_pasted(emojis, name, max_items=self.max_items)
                 elif mode == "csv":
                     if csv.size > MAX_CSV_BYTES:
                         raise ValueError("CSV attachment exceeds 64 KiB.")
-                    candidates = parse_csv(await csv.read())
+                    candidates = parse_csv(await csv.read(), max_items=self.max_items)
                 elif mode == "message":
                     source, source_channel_id = await self._resolve_message(interaction, message, channel)
                     candidates = extract_emojis(source)
                 else:
                     source, source_emojis, route = await self._resolve_server(server_id)
+                    if export_csv:
+                        source_name = discord.utils.escape_markdown(source.name)
+                        summary = (
+                            f"**Emoji CSV export:** {len(source_emojis)} custom emoji.\n"
+                            f"**Source server:** {source_name} ({source.id}, {route}).\n"
+                            "Delete unwanted rows or edit names, keep the url,name header, "
+                            "and save as UTF-8 CSV. Upload with /yoink csv: to preview and confirm.\n"
+                            f"Each upload may contain at most {self.max_items} emoji and be at most "
+                            "64 KiB. Split larger selections into multiple files."
+                        )
+                        if not source_emojis:
+                            summary += "\nThis source server has no custom emoji; the CSV contains only the header."
+                        await interaction.followup.send(
+                            summary, file=discord.File(io.BytesIO(serialize_emoji_csv(source_emojis)),
+                                                       filename=f"emoji-{source.id}.csv"),
+                            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                        return
                     candidates = sorted(
                         (Candidate(e.id, e.name or f"emoji_{e.id}", f"server emoji {e.id}",
                                    animated=bool(e.animated)) for e in source_emojis),
@@ -323,13 +342,13 @@ class EmojiImport(commands.Cog):
                                             max(0, interaction.guild.emoji_limit - used_animated))
                 if not candidates and mode != "server_id":
                     raise ValueError("No custom emoji found. Default emoji like 😀 cannot be imported.")
-                if mode != "server_id" and len(candidates) > MAX_ITEMS:
-                    raise ValueError(f"Submit at most {MAX_ITEMS} emoji at a time.")
+                if mode != "server_id" and len(candidates) > self.max_items:
+                    raise ValueError(f"Submit at most {self.max_items} emoji at a time.")
             items = []
             if candidates:
                 async with aiohttp.ClientSession() as session:
                     items = await prepare(interaction.guild, candidates, self.store, session,
-                                          max_items=None if mode == "server_id" else MAX_ITEMS,
+                                          max_items=None if mode == "server_id" else self.max_items,
                                           destination_emojis=destination_emojis)
             if context is not None:
                 attempted = [item for item in items if item.attempted]
@@ -349,7 +368,7 @@ class EmojiImport(commands.Cog):
                 view._finish("failed")
             await self._error(interaction, exc)
 
-    @app_commands.command(name="yoink", description="Preview and import emoji from pasted input, messages, CSV, or a server ID")
+    @app_commands.command(name="yoink", description="Preview and import emoji, or export a server's emoji as CSV")
     @app_commands.guild_only()
     @app_commands.default_permissions(manage_expressions=True)
     @app_commands.checks.has_permissions(manage_expressions=True)
@@ -360,13 +379,14 @@ class EmojiImport(commands.Cog):
         name="Optional destination name, only for one pasted emoji",
         channel="Source channel for a bare message ID",
         server_id="Source server ID: import its emoji (bot membership or Discoverable preview required)",
+        export_csv="With server_id: download an editable emoji CSV instead of preparing an import",
     )
     async def yoink(self, interaction: Interaction, emojis: str | None = None,
                     message: str | None = None, csv: discord.Attachment | None = None,
                     name: str | None = None, channel: discord.TextChannel | None = None,
-                    server_id: str | None = None):
+                    server_id: str | None = None, export_csv: bool = False):
         await self._start(interaction, emojis=emojis, message=message, csv=csv, server_id=server_id,
-                          name=name, channel=channel)
+                          name=name, channel=channel, export_csv=export_csv)
 
     @app_commands.command(name="importemoji", description="Preview and copy custom emoji from a message into this server")
     @app_commands.guild_only()
