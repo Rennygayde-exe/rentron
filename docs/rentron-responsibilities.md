@@ -185,11 +185,11 @@ Welcome message: the text comes from the file named by `MOTD_FILE`. In the conta
 - **Auto-responses** (automatic): canned replies to certain words, from `responses.json`.
 - **Music**: `/play` plus queue and voice controls.
 - **TTS**: `/tts`, `/tts_voices`.
-- **Custom emoji tools (current expansion is on dev; production rollout pending):**
+- **Custom emoji tools (expanded release; availability follows deployment):**
   `/yoink` previews imports from pasted emoji, raw IDs/CDN links, messages, CSV, or
   a server ID. `/importemoji` remains compatible for messages. Both need Manage
   Expressions. Private confirmation, animation, name conflicts, capacity and
-  persistent duplicate protection are shared on dev. `/clearemojis` clears the
+  persistent duplicate protection are shared. `/clearemojis` clears the
   dev library only after a separate destructive confirmation; it is never a
   production command. See the [staff guide](emoji-staff-guide.md) and
   [CSV template](templates/emoji-import-template.csv).

@@ -35,11 +35,13 @@
 
 ## Importing custom emoji
 
-**Availability (December 12, 2026):** the expanded `/yoink` tools are live in
-**tmh_dev**; production rollout is pending. `/clearemojis` remains dev-only.
+**Rollout:** the expanded `/yoink` tools have been validated in **tmh_dev**.
+Confirm the production release is deployed and healthy before announcing availability
+in TMH. `/clearemojis` remains dev-only, including after production promotion.
 See the [staff guide](docs/emoji-staff-guide.md),
 [CSV template](docs/templates/emoji-import-template.csv), and
-[copy-ready staff post](docs/emoji-staff-post.md).
+[production staff post](docs/emoji-staff-post-prod.md) (publish after deployment).
+The earlier [dev testing post](docs/emoji-staff-post.md) is also retained.
 
 Run `/yoink` in the destination server with **exactly one** of `emojis`, `message`,
 `csv`, or `server_id`. Both you and the bot need **Manage Expressions**. Every import starts with

@@ -402,8 +402,8 @@ Both post a CSV log of what they deleted. Discord has no native auto-delete, so 
 
 ## 6. Moderation and admin toolkit (reference)
 
-Emoji-tool rows below include the current dev expansion. Production rollout of
-`/yoink` is pending; `/clearemojis` is always dev-only. See the
+Emoji-tool rows below describe the expanded workflow. Availability follows the
+server's deployed release; `/clearemojis` is always dev-only. See the
 [staff guide and CSV template](emoji-staff-guide.md) for current usage.
 
 | Command | Permission | What it does | Destructive? |
@@ -420,8 +420,8 @@ Emoji-tool rows below include the current dev expansion. Production rollout of
 | `/snapshot`, `/restore` | Administrator | See 5.11 | Restore creates |
 | Prune commands | Administrator | See 5.10 | **Yes** |
 | `/say` | Manage Messages or `Staff` | Post as the bot | No |
-| `/yoink` | Manage Expressions | Dev: private preview/import from pasted emoji, raw IDs/CDN links, messages, CSV or server ID | Creates emoji after confirmation |
-| `/importemoji` | Manage Expressions | Copy custom emoji from a message; dev shares `/yoink`'s preview and duplicate protection | Creates emoji |
+| `/yoink` | Manage Expressions | Private preview/import from pasted emoji, raw IDs/CDN links, messages, CSV or server ID | Creates emoji after confirmation |
+| `/importemoji` | Manage Expressions | Copy custom emoji from a message; shares `/yoink`'s preview and duplicate protection | Creates emoji |
 | `/clearemojis` | Manage Expressions | Dev-only custom library clearing with pinned bot/server guards | **Yes**, private Delete all confirmation |
 | `/clearleaderboard` | Administrator | Wipe XP | Yes |
 | `/restart_bot` | Role named Admin, S6 Professional or Staff | Re-exec the process | Availability |
