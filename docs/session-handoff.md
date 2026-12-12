@@ -1,8 +1,38 @@
-# Rentron session handoff — December 10, 2026
+# Rentron session handoff — December 12, 2026
 
 This is a point-in-time record for continuing in another chat. Verify live state before acting. The controlled repository is **TheMilitaryHub/rentron**, not its upstream fork. Start with [AGENTS.md](../AGENTS.md), then use [deployment.md](deployment.md) for commands and rollback details.
 
-## Current deployment
+## December 12 emoji CSV rollout
+
+Live checks on December 12 confirmed production healthy on `main` image
+`sha-337ac9a688d8e8c40bfe3b1deef80b51aa7a96d6` and development healthy on
+`dev-sha-dc7fc395487195c0c3a75ac4b09979cc6b2168c5`. The CSV export/configurable
+limit feature was merged to dev in [PR #39](https://github.com/TheMilitaryHub/rentron/pull/39).
+Its [dev CI](https://github.com/TheMilitaryHub/rentron/actions/runs/49038222875)
+and [deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49038587579)
+succeeded. The suite passed 162 tests; deployed checks verified the dev cog loads
+75, its parsers accept 75/reject 76, and Discord registers the export option.
+The dev emoji catalog was empty, so a populated manual Discord export/import
+test remains outstanding.
+
+The dev environment remains `EMOJI_IMPORT_MAX_ITEMS=75`. At the user's request,
+production's `/srv/rentron/.env` now contains `EMOJI_IMPORT_MAX_ITEMS=250`, with a
+private mode-600 backup made before editing. Its ownership and permissions were
+preserved; the production container was not replaced and remained healthy.
+The setting takes effect when the new feature release is merged and deployed.
+The user requested an open `dev` → `main` PR with updated docs and a staff blurb,
+not a production merge. Follow the ordinary `local` → `dev` path for the doc
+changes, then open the production PR. A docs-only dev promotion also deploys and
+will advance the dev image beyond the feature SHA recorded above.
+
+The [short staff update](emoji-csv-update-staff-post.md) is prepared for posting
+after production deployment and verification of the running 250-item setting.
+The [staff guide](emoji-staff-guide.md), [README](../README.md#importing-custom-emoji)
+and [operations guide](deployment.md#emoji-import-limits-and-v020-rollout) explain
+the export/edit/import flow and separate dev/production limits. Do not post the
+announcement or merge the main PR without the user's instruction.
+
+## December 10 deployment baseline (historical)
 
 | Environment | Git branch and image at handoff | Host and private state | Discord |
 |---|---|---|---|
@@ -31,4 +61,4 @@ At the start of this documentation pass the local worktree was on `local` at `fa
 
 ## Paste into a new chat
 
-> Continue work in `TheMilitaryHub/rentron` from `AGENTS.md` and `docs/session-handoff.md`. First verify the live `local`, `dev`, and `main` heads and the healthy image tags on maynard-doc-fed and maynard-doc-vm. Preserve all unrelated untracked docs and never expose host secrets. The next onboarding check is a production `/app_reset` of the declined test user, a fresh submission to confirm Pending Application, and approval to confirm Verified plus the selected branch while Pending is removed. Keep code changes on `local` and use PRs for promotion.
+> Continue work in `TheMilitaryHub/rentron` from `AGENTS.md` and `docs/session-handoff.md`. Recheck GitHub heads and both live hosts. The CSV export/configurable-limit feature is deployed in dev with a 75-item limit. Production's environment file is prepared with 250, but the prior production image is still running; the user requested a dev-to-main PR for review, not a merge. Preserve that boundary. After an authorized production release, verify image/health/Discord sync and the effective 250-item setting before posting the prepared staff update. The older onboarding checks below the December 12 addendum remain historical context; never expose host secrets or application data. Preserve unrelated drafts and make ordinary changes on local.

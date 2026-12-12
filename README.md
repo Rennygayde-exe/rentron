@@ -35,12 +35,16 @@
 
 ## Importing custom emoji
 
-**Rollout:** the expanded `/yoink` tools have been validated in **tmh_dev**.
-Confirm the production release is deployed and healthy before announcing availability
-in TMH. `/clearemojis` remains dev-only, including after production promotion.
+**v0.2.0 rollout:** CSV export and configurable import limits are deployed in
+**tmh_dev**, where the active item limit is **75**. Production's environment is
+prepared for **250** items per CSV, pasted or message request; that setting and
+CSV export become active when the v0.2.0 production release deploys. Confirm the
+production image, health and active setting before announcing availability in
+TMH. `/clearemojis` remains dev-only, including after production promotion.
 See the [staff guide](docs/emoji-staff-guide.md),
 [CSV template](docs/templates/emoji-import-template.csv), and
 [production staff post](docs/emoji-staff-post-prod.md) (publish after deployment).
+For the CSV export update, use the [short staff announcement](docs/emoji-csv-update-staff-post.md).
 The earlier [dev testing post](docs/emoji-staff-post.md) is also retained.
 
 Run `/yoink` in the destination server with **exactly one** of `emojis`, `message`,
@@ -146,7 +150,7 @@ Operators can change the per-request limit with `EMOJI_IMPORT_MAX_ITEMS` in the
 bot's environment file, for example:
 
 ```dotenv
-EMOJI_IMPORT_MAX_ITEMS=200
+EMOJI_IMPORT_MAX_ITEMS=250
 ```
 
 The setting accepts integers from 1 through 1000 and is read from the process
@@ -159,6 +163,10 @@ imports and exports always consider the whole discovered list. Larger batches
 still use the same 64 KiB CSV size limit, work budgets, rate handling and Discord
 capacity checks, so raising the item limit does not guarantee every item can be
 imported in one run. Configure development and production independently.
+For this rollout, development uses `75` and production is configured to use `250`
+when the feature release deploys. These host settings do not change the default
+of `50` in the sample environment files. Catalog downloads include all discovered
+emoji; the configurable limit governs import submissions.
 
 Images must be at most 256 KiB. Large private reports are attached as text so every
 item remains visible. Preview preparation and creation each have a two-minute work
