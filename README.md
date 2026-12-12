@@ -35,6 +35,14 @@
 
 ## Importing custom emoji
 
+**Rollout:** the expanded `/yoink` tools have been validated in **tmh_dev**.
+Confirm the production release is deployed and healthy before announcing availability
+in TMH. `/clearemojis` remains dev-only, including after production promotion.
+See the [staff guide](docs/emoji-staff-guide.md),
+[CSV template](docs/templates/emoji-import-template.csv), and
+[production staff post](docs/emoji-staff-post-prod.md) (publish after deployment).
+The earlier [dev testing post](docs/emoji-staff-post.md) is also retained.
+
 Run `/yoink` in the destination server with **exactly one** of `emojis`, `message`,
 `csv`, or `server_id`. Both you and the bot need **Manage Expressions**. Every import starts with
 a private preview listing source IDs, proposed names, animation, skips and rejected
@@ -105,6 +113,10 @@ https://cdn.discordapp.com/emojis/123456789012345678.png,wave
 https://cdn.discordapp.com/emojis/123456789012345679.gif,
 ```
 
+The [CSV template](docs/templates/emoji-import-template.csv) contains format examples.
+Replace its sample URLs with real emoji CDN URLs or delete unused sample rows before
+uploading; its example IDs are placeholders. Keep the header and save as UTF-8 CSV.
+
 A blank CSV name, raw ID or pasted CDN link uses `emoji_<source-ID>`. Names are sanitized
 to 2–32 ASCII letters, digits or underscores; a name with no usable characters is
 rejected. Conflicts use deterministic `_2`, `_3`, … suffixes. Invalid CSV rows are
@@ -135,7 +147,7 @@ SQLite cannot commit atomically: a crash, disk failure, or uncertain network tim
 around creation may leave an unmapped emoji. The result warns when this is detected;
 check server emoji before retrying an uncertain source.
 
-After Stephanie merges this branch into `dev`, validate with Rennybot_Dev in tmh_dev:
+For development validation, use Rennybot_Dev in tmh_dev and
 check slash-command sync/headroom, all four input modes, joined-server and Discoverable
 server discovery, static and animated imports,
 Cancel/timeout, permission denial, duplicate skips and delete/reimport. Confirm restart
