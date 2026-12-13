@@ -6,6 +6,19 @@ Use `local` for ordinary code and push it to GitHub. Promote reviewed changes `l
 
 In GitHub repository **Settings → Rules → Rulesets**, create a branch ruleset targeting `dev` and `main`. Require a pull request, require the `verify` status check from **Rentron CI**, and block force pushes and deletion. If administrators need to make the stated documentation/agent-file exception, grant them ruleset bypass and use it only for those files; GitHub cannot enforce that file restriction on the bypass itself. A normal PR remains the safer way to update documentation.
 
+### Enforced repository settings (verified December 2026)
+
+| Setting | Value |
+|---|---|
+| Ruleset **Protect dev and main** | `dev` and `main`: pull request required, `verify` check required, no force push, no deletion, no bypass actors |
+| Ruleset **Require approval on main** | `main`: 1 approving review, stale approvals dismissed on push, last push must be approved by someone else, review threads resolved. Repository admins (currently only the owner) may bypass **through a pull request only**; direct pushes stay blocked |
+| `production` environment | Deployments allowed only from `main` |
+| Runner groups | `rentron-production` and `rentron-dev` each hold one runner, are limited to this repository, and only run `deploy.yml` / `deploy-dev.yml` at `refs/heads/main` |
+| Secret scanning | Enabled, with push protection |
+| Dependabot | Weekly version-update PRs against `local` (`.github/dependabot.yml`) |
+
+Any change to these settings should be made deliberately and reflected in this table in the same session.
+
 The `Rentron CI` workflow runs standard-library tests and builds/imports the image without a Discord token. Its publish job runs only after checks pass on `main` and publishes `ghcr.io/themilitaryhub/rentron:sha-<40-character-commit>` and `:latest`. Production always uses a SHA tag, never `latest`.
 
 ## One-time VM preparation
@@ -30,7 +43,7 @@ sudo chmod 600 /srv/rentron/.env
 sudoedit /srv/rentron/.env
 ```
 
-Copy the variable names from `.env_sample`. Replace the `0` placeholders for `HOME_GUILD_ID`, `STAFF_ROLE_ID`, `STAFF_REVIEW_CHANNEL_ID`, `TICKET_CATEGORY_ID`, `TICKET_LOG_CHANNEL_ID`, `VERIFIED_ROLE_ID`, and `PENDING_ROLE_ID` with real Discord IDs. Optional numeric IDs stay `0` when unused; do not leave them blank. The initial token cutover is complete; preserve the current `DISCORD_BOT_TOKEN`. `BOT_CONTROL_HOST` stays `127.0.0.1`, `BOT_CONTROL_TOKEN` can stay empty, and `SHELL_ALLOWED_USER_ID` should stay unset. Save the file with no quotes or spaces around `=`. Keep third-party credentials empty until each integration is ready. Confirm permissions with `sudo stat -c '%a %U:%G %n' /srv/rentron/.env /srv/rentron/state` without printing the file.
+Copy the variable names from `.env_sample`. Replace the `0` placeholders for `HOME_GUILD_ID`, `STAFF_ROLE_ID`, `STAFF_REVIEW_CHANNEL_ID`, `TICKET_CATEGORY_ID`, `TICKET_LOG_CHANNEL_ID`, `VERIFIED_ROLE_ID`, and `PENDING_ROLE_ID` with real Discord IDs. Optional numeric IDs stay `0` when unused; do not leave them blank. The initial token cutover is complete; preserve the current `DISCORD_BOT_TOKEN`. `BOT_CONTROL_HOST` stays `127.0.0.1` and `BOT_CONTROL_TOKEN` can stay empty. Set `BOT_OPERATOR_ROLE_IDS` to any non-staff role IDs (for example S6 Professional) that should keep `/restart_bot` and `/blackbird`; privileged commands no longer match role names. Save the file with no quotes or spaces around `=`. Keep third-party credentials empty until each integration is ready. Confirm permissions with `sudo stat -c '%a %U:%G %n' /srv/rentron/.env /srv/rentron/state` without printing the file.
 
 The container runs as UID 10001. The image stores source under `/app`, uses `/state` as its working directory, and links `/app/data` into persistent `/state/data`. The entrypoint copies tracked default JSON files only when absent. Files created after startup and root-level SQLite databases live under `/state`. No host port is published for the control API.
 
@@ -127,12 +140,17 @@ The December 12 rollout uses separate host settings:
 | Environment | Private environment file | Item limit | Rollout state |
 |---|---|---|---|
 | Development | `/srv/rentron-dev/.env` on maynard-doc-fed | 75 | Loaded and verified in v0.2.0-dev |
-| Production | `/srv/rentron/.env` on maynard-doc-vm | 250 | Saved for the v0.2.0 production deployment; the prior running release still uses its old behavior |
+| Production | `/srv/rentron/.env` on maynard-doc-vm | 250 | Loaded and verified in v0.2.0 after PR #41 deployed |
 
 The production environment file was privately backed up before setting the key
-to 250. Editing this file does not update an existing container. The normal
-production release workflow recreates the Rentron container with the updated
-environment when the reviewed `dev` → `main` promotion deploys. A plain
+to 250. [PR #41](https://github.com/TheMilitaryHub/rentron/pull/41) was merged and
+the [production deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49042396083)
+succeeded. Read-only checks confirmed the running environment and command cog
+use 250, CSV parsing accepts 250 and rejects 251, and Discord command sync
+completed. The dev equivalents remained 75/76. These checks created no emoji.
+
+For future changes, editing this file does not update an existing container.
+The normal release workflow recreates the container with its environment. A plain
 `docker restart` or cog reload cannot load a changed Compose environment file.
 
 After deployment, verify the exact main SHA, successful CI/deployment, container
@@ -148,4 +166,5 @@ should return a private CSV and state the 250-item upload limit. Keep the header
 trim a populated catalog and test its private import preview; 251-item CSV,
 pasted and message submissions must be rejected. Confirm before creating emoji.
 Post the [staff update](emoji-csv-update-staff-post.md) only after these rollout
-checks. Production merging and deployment remain separate from preparing the PR.
+checks. For future releases, production merging and deployment remain separate
+from preparing the PR.

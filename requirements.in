@@ -1,0 +1,25 @@
+# Direct runtime dependencies. requirements.txt is the fully pinned lock
+# generated from this file; see the header there to regenerate it.
+discord.py[voice]==2.7.1
+aiohttp==3.12.13
+python-dotenv==1.1.0
+pillow==11.3.0
+requests==2.32.4
+cryptography==45.0.5
+python-gnupg==0.5.6
+python-dateutil==2.9.0.post0
+tzdata==2025.2
+psutil==7.0.0
+pandas==2.3.1
+openpyxl==3.1.5
+matplotlib==3.10.5
+google-auth==2.56.3
+edge-tts==7.2.0
+# Music: yt-dlp plus the optional extras it uses for extraction/impersonation.
+yt-dlp==2026.7.4
+brotli==1.1.0
+certifi==2025.7.14
+mutagen==1.47.0
+pycryptodomex==3.23.0
+websockets==15.0.1
+curl_cffi==0.12.0

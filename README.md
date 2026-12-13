@@ -35,12 +35,11 @@
 
 ## Importing custom emoji
 
-**v0.2.0 rollout:** CSV export and configurable import limits are deployed in
-**tmh_dev**, where the active item limit is **75**. Production's environment is
-prepared for **250** items per CSV, pasted or message request; that setting and
-CSV export become active when the v0.2.0 production release deploys. Confirm the
-production image, health and active setting before announcing availability in
-TMH. `/clearemojis` remains dev-only, including after production promotion.
+**v0.2.0 is deployed:** CSV export and configurable import limits are live in
+production TMH with a **250-item** limit and in **tmh_dev** with a **75-item**
+limit per CSV, pasted or message request. Both containers are healthy; their
+running settings and Discord command sync were verified on December 12.
+`/clearemojis` remains dev-only.
 See the [staff guide](docs/emoji-staff-guide.md),
 [CSV template](docs/templates/emoji-import-template.csv), and
 [production staff post](docs/emoji-staff-post-prod.md) (publish after deployment).
@@ -163,8 +162,8 @@ imports and exports always consider the whole discovered list. Larger batches
 still use the same 64 KiB CSV size limit, work budgets, rate handling and Discord
 capacity checks, so raising the item limit does not guarantee every item can be
 imported in one run. Configure development and production independently.
-For this rollout, development uses `75` and production is configured to use `250`
-when the feature release deploys. These host settings do not change the default
+For this release, development uses `75` and production uses `250`.
+These host settings do not change the default
 of `50` in the sample environment files. Catalog downloads include all discovered
 emoji; the configurable limit governs import submissions.
 
