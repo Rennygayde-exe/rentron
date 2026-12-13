@@ -25,13 +25,14 @@ The private export is staged at `/srv/rentron-dev/input/source-export.json` with
 
 ## 3. Review the dry run
 
-Run this on maynard-doc-fed. Replace `DEV_SERVER_ID` with `1580067605975269486`:
+Run this on maynard-doc-fed. Replace `DEV_SERVER_ID` with `1580067605975269486`. The commands use the image the dev bot is currently running (`:latest` is no longer published):
 
 ```sh
+RENTRON_IMAGE=$(docker inspect -f '{{.Config.Image}}' rentron-dev-rentron-1)
 docker run --rm --env-file /srv/rentron-dev/.env \
   --mount type=bind,src=/srv/rentron-dev/input/source-export.json,dst=/input/export.json,readonly \
   --mount type=bind,src=/srv/rentron-dev/bootstrap_dev_server.py,dst=/bootstrap.py,readonly \
-  --entrypoint python ghcr.io/themilitaryhub/rentron:latest \
+  --entrypoint python "$RENTRON_IMAGE" \
   /bootstrap.py /input/export.json --guild-id DEV_SERVER_ID
 ```
 
@@ -46,7 +47,7 @@ docker run --rm --env-file /srv/rentron-dev/.env \
   --mount type=bind,src=/srv/rentron-dev/input/source-export.json,dst=/input/export.json,readonly \
   --mount type=bind,src=/srv/rentron-dev/bootstrap_dev_server.py,dst=/bootstrap.py,readonly \
   --mount type=bind,src=/srv/rentron-dev/bootstrap,dst=/output \
-  --entrypoint python ghcr.io/themilitaryhub/rentron:latest \
+  --entrypoint python "$RENTRON_IMAGE" \
   /bootstrap.py /input/export.json --guild-id DEV_SERVER_ID --apply --output-dir /output
 ```
 

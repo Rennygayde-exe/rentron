@@ -6,6 +6,8 @@
 - Removed the Discord DM shell (`/shellstart`), and dormant `massdata`, `dblookup` and Signal modules.
 - Logs now go to stdout (`docker logs`) instead of an unread in-memory buffer; `LOG_LEVEL` sets verbosity.
 - Unhandled slash-command errors are logged with tracebacks and users get a clear private reply.
+- Release scripts check for at least 4 GiB free (`RENTRON_MIN_FREE_GB`) before pulling and, after a healthy deploy, remove superseded Rentron images while keeping the current and previous ones for rollback.
+- CI no longer publishes `:latest`. A weekly **GHCR image retention** workflow keeps the newest 10 production and 10 dev images in the registry and deletes older ones.
 - Runtime dependencies trimmed to what the bot imports, with a fully pinned lock; Dependabot opens weekly update PRs against `local`.
 
 ## [0.2.0] - 2026-12-12

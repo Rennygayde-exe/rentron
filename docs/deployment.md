@@ -19,7 +19,7 @@ In GitHub repository **Settings → Rules → Rulesets**, create a branch rulese
 
 Any change to these settings should be made deliberately and reflected in this table in the same session.
 
-The `Rentron CI` workflow runs standard-library tests and builds/imports the image without a Discord token. Its publish job runs only after checks pass on `main` and publishes `ghcr.io/themilitaryhub/rentron:sha-<40-character-commit>` and `:latest`. Production always uses a SHA tag, never `latest`.
+The `Rentron CI` workflow runs standard-library tests and builds/imports the image without a Discord token. Its publish job runs only after checks pass on `main` and publishes `ghcr.io/themilitaryhub/rentron:sha-<40-character-commit>`. `:latest` is no longer published (since v0.2.1); both hosts deploy by SHA tag only.
 
 ## One-time VM preparation
 
@@ -111,6 +111,23 @@ sudo docker start rentron-rentron-1
 ```
 
 To roll back code, repeat the [manual SSH release](#manual-production-release-over-ssh) with the last known good published `main` SHA. Preserve `/srv/rentron/state` unless a data change requires a state restore. The newly rotated Discord token remains in `/srv/rentron/.env` throughout rollback.
+
+## Disk space and image cleanup
+
+Each release pulls a new SHA-tagged image of roughly 1.3–1.7 GB. Before v0.2.1 nothing removed superseded images; on December 13, 2026 maynard-doc-fed accumulated 15 of them, filled its root filesystem and the v0.2.1 dev pull failed. The running bot was unaffected because the pull happens before the container is stopped.
+
+Both release scripts now source `deploy/image_hygiene.sh`:
+
+- Before pulling, `require_free_space` stops the release with a clear message if the filesystem holding `/var/lib/containerd` or `/var/lib/docker` has less than 4 GiB free. Set `RENTRON_MIN_FREE_GB` in the workflow environment to change the threshold.
+- After the new container is healthy, `prune_rentron_images` removes `ghcr.io/themilitaryhub/rentron` images tagged `sha-<40 hex>` or `dev-sha-<40 hex>`, except the new image and the one it replaced (kept for rollback). It never forces removal, never touches other repositories' images, and cannot fail a healthy release.
+
+The **GHCR image retention** workflow (`.github/workflows/ghcr-retention.yml`, script `tools/ghcr_retention.py`) runs every Monday at 06:17 UTC on a GitHub-hosted runner. It keeps the newest 10 production (`sha-…`) and newest 10 dev (`dev-sha-…`) image versions in the registry and deletes older ones. Each image is an OCI index whose platform and attestation manifests GHCR lists as separate **untagged** versions; deleting those would break the image. The script therefore reads every tagged index: parts of kept images are never deleted, parts of deleted images go with them, and other untagged versions are removed only when nothing references them and they are over 7 days old. If any index cannot be read, no untagged version is deleted that run. Versions with any other tag are never deleted. Because every `main` and `dev` push is deployed, each host's running image is always the newest of its family, so at least nine rollback targets remain. **Deleted registry versions cannot be recovered.** Run it manually from the Actions tab: it is a dry run unless **delete** is checked. The workflow token needs the repository to have **Admin** access in the package's *Manage Actions access* settings; without it, deletions fail with HTTP 403 and the run reports how to fix it.
+
+The deploy workflows always run these scripts from `main`, so a change to them reaches both hosts only after it is merged to `main`.
+
+To clean up by hand, list Rentron images with `sudo docker images ghcr.io/themilitaryhub/rentron`, confirm the running image with `sudo docker inspect -f '{{.Config.Image}}' <container>`, and remove superseded tags with `sudo docker rmi <image:tag>` (no `--force`). On December 13, 2026 maynard-doc-fed's root logical volume was also grown from 35 GB to 55 GB (`lvextend -r -L +20G /dev/fedora_maynard-doc-fed/root`, XFS online); about 23 GB remains unallocated in its volume group.
+
+The same day, maynard-doc-vm (root filesystem 90% full, 6.1 GB free) was cleaned by hand: 10 superseded `sha-` images and an unused `:latest` tag were removed, keeping the running `sha-a15da4c…` and previous `sha-337ac9a…`. It now has about 17 GB free; its volume was not resized (about 19.5 GB remains unallocated in `ubuntu-vg`). Nothing on that host uses `:latest`; production deploys by SHA only.
 
 ## Development deployment
 

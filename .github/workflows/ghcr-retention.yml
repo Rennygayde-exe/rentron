@@ -1,0 +1,43 @@
+name: GHCR image retention
+
+# Keeps the newest 10 production (sha-*) and 10 dev (dev-sha-*) images in
+# ghcr.io/themilitaryhub/rentron and deletes older ones. See tools/ghcr_retention.py.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Actually delete (unchecked = dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ghcr-retention
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    if: github.repository == 'TheMilitaryHub/rentron'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prune old image versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_KEEP: '10'
+          DELETE: ${{ github.event_name == 'schedule' || inputs.delete }}
+        run: |
+          if [ "$DELETE" = "true" ]; then
+            python tools/ghcr_retention.py --delete
+          else
+            python tools/ghcr_retention.py
+          fi

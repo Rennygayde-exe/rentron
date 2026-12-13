@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs only on the restricted maynard-doc-fed development runner.
 set -Eeuo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/image_hygiene.sh"
 
 mode=${1:?Use preflight or deploy}
 sha=${2:?Provide the current full dev SHA}
@@ -19,6 +20,7 @@ compose="$root/compose.yaml"
 grep -q '^RENTRON_IMAGE=' "$env_file" || { echo 'Dev image setting is missing'; exit 1; }
 image="ghcr.io/themilitaryhub/rentron:dev-sha-${sha}"
 
+require_free_space
 docker pull "$image"
 docker run --rm --env-file "$env_file" -e DISCORD_BOT_TOKEN= \
   --entrypoint python "$image" /app/deploy/preflight.py
@@ -70,3 +72,4 @@ done
 [[ "$healthy" == true ]] || { echo 'Dev bot did not become healthy within 12 minutes'; false; }
 trap - ERR
 echo "Development bot is healthy: ${sha:0:12}"
+prune_rentron_images "$image" "$old_image"
