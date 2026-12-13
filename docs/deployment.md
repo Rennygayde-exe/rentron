@@ -127,12 +127,17 @@ The December 12 rollout uses separate host settings:
 | Environment | Private environment file | Item limit | Rollout state |
 |---|---|---|---|
 | Development | `/srv/rentron-dev/.env` on maynard-doc-fed | 75 | Loaded and verified in v0.2.0-dev |
-| Production | `/srv/rentron/.env` on maynard-doc-vm | 250 | Saved for the v0.2.0 production deployment; the prior running release still uses its old behavior |
+| Production | `/srv/rentron/.env` on maynard-doc-vm | 250 | Loaded and verified in v0.2.0 after PR #41 deployed |
 
 The production environment file was privately backed up before setting the key
-to 250. Editing this file does not update an existing container. The normal
-production release workflow recreates the Rentron container with the updated
-environment when the reviewed `dev` → `main` promotion deploys. A plain
+to 250. [PR #41](https://github.com/TheMilitaryHub/rentron/pull/41) was merged and
+the [production deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49042396083)
+succeeded. Read-only checks confirmed the running environment and command cog
+use 250, CSV parsing accepts 250 and rejects 251, and Discord command sync
+completed. The dev equivalents remained 75/76. These checks created no emoji.
+
+For future changes, editing this file does not update an existing container.
+The normal release workflow recreates the container with its environment. A plain
 `docker restart` or cog reload cannot load a changed Compose environment file.
 
 After deployment, verify the exact main SHA, successful CI/deployment, container
@@ -148,4 +153,5 @@ should return a private CSV and state the 250-item upload limit. Keep the header
 trim a populated catalog and test its private import preview; 251-item CSV,
 pasted and message submissions must be rejected. Confirm before creating emoji.
 Post the [staff update](emoji-csv-update-staff-post.md) only after these rollout
-checks. Production merging and deployment remain separate from preparing the PR.
+checks. For future releases, production merging and deployment remain separate
+from preparing the PR.

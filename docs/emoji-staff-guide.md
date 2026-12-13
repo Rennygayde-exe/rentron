@@ -1,10 +1,9 @@
 # Custom emoji: staff guide
 
-**Release availability:** CSV export and configurable import limits are deployed
-with Rennybot_Dev in **tmh_dev**, using a **75-item** import limit. Production's
-environment is prepared for **250 items** per CSV, pasted or message request;
-CSV export and the new limit become available after v0.2.0 deploys. Confirm the
-production image, health and active limit before posting the
+**Release availability:** v0.2.0 CSV export and configurable import limits are
+deployed and verified in production TMH (**250 items**) and with Rennybot_Dev in
+**tmh_dev** (**75 items**) per CSV, pasted or message request. Both environments
+were healthy with completed command sync on December 12. Use the
 [production announcement](emoji-staff-post-prod.md) or
 [short update](emoji-csv-update-staff-post.md). `/clearemojis` remains dev-only.
 
@@ -76,8 +75,8 @@ CSV URLs must use `https://cdn.discordapp.com/emojis/ID.ext` or
 `https://media.discordapp.net/emojis/ID.ext`. Supported link extensions are png,
 gif, webp, jpg and jpeg. Raw IDs and message links belong in their own modes, not
 the CSV `url` column. CSVs must be at most 64 KiB. The configured import limit
-applies to CSV rows, pasted items and message emoji: **75 in dev**, and **250 in
-production after this release deploys**. The bot's default is 50 when no setting
+applies to CSV rows, pasted items and message emoji: **75 in dev** and **250 in
+production**. The bot's default is 50 when no setting
 is provided. Image data must fit Discord's 256 KiB limit.
 
 ### A server ID

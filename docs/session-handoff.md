@@ -1,64 +1,106 @@
 # Rentron session handoff — December 12, 2026
 
-This is a point-in-time record for continuing in another chat. Verify live state before acting. The controlled repository is **TheMilitaryHub/rentron**, not its upstream fork. Start with [AGENTS.md](../AGENTS.md), then use [deployment.md](deployment.md) for commands and rollback details.
+This is a point-in-time closeout. Recheck GitHub heads and both hosts before
+acting. The controlled repository is **TheMilitaryHub/rentron**;
+**Rennygayde-exe/rentron** is the upstream fork source. Follow [AGENTS.md](../AGENTS.md)
+and [deployment.md](deployment.md). Ordinary work belongs on `local`, promoted
+through PRs `local` → `dev` → `main`.
 
-## December 12 emoji CSV rollout
+## Released baseline
 
-Live checks on December 12 confirmed production healthy on `main` image
-`sha-337ac9a688d8e8c40bfe3b1deef80b51aa7a96d6` and development healthy on
-`dev-sha-dc7fc395487195c0c3a75ac4b09979cc6b2168c5`. The CSV export/configurable
-limit feature was merged to dev in [PR #39](https://github.com/TheMilitaryHub/rentron/pull/39).
-Its [dev CI](https://github.com/TheMilitaryHub/rentron/actions/runs/49038222875)
-and [deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49038587579)
-succeeded. The suite passed 162 tests; deployed checks verified the dev cog loads
-75, its parsers accept 75/reject 76, and Discord registers the export option.
-The dev emoji catalog was empty, so a populated manual Discord export/import
-test remains outstanding.
+[PR #41](https://github.com/TheMilitaryHub/rentron/pull/41) is merged. Version
+**0.2.0** is deployed in production; CSV export and configurable import limits
+are available. No open PRs were present at the closeout audit.
 
-The dev environment remains `EMOJI_IMPORT_MAX_ITEMS=75`. At the user's request,
-production's `/srv/rentron/.env` now contains `EMOJI_IMPORT_MAX_ITEMS=250`, with a
-private mode-600 backup made before editing. Its ownership and permissions were
-preserved; the production container was not replaced and remained healthy.
-The setting takes effect when the new feature release is merged and deployed.
-The user requested an open `dev` → `main` PR with updated docs and a staff blurb,
-not a production merge. Follow the ordinary `local` → `dev` path for the doc
-changes, then open the production PR. A docs-only dev promotion also deploys and
-will advance the dev image beyond the feature SHA recorded above.
-
-The [short staff update](emoji-csv-update-staff-post.md) is prepared for posting
-after production deployment and verification of the running 250-item setting.
-The [staff guide](emoji-staff-guide.md), [README](../README.md#importing-custom-emoji)
-and [operations guide](deployment.md#emoji-import-limits-and-v020-rollout) explain
-the export/edit/import flow and separate dev/production limits. Do not post the
-announcement or merge the main PR without the user's instruction.
-
-## December 10 deployment baseline (historical)
-
-| Environment | Git branch and image at handoff | Host and private state | Discord |
+| Environment | Verified image commit | Host / Compose project | Active import item limit |
 |---|---|---|---|
-| Production | `main` at `fe8e6a3fe86aa3bea8127624e244365d7eb11266`; `ghcr.io/themilitaryhub/rentron:sha-fe8e6a3fe86aa3bea8127624e244365d7eb11266` | `maynard-doc-vm`, Compose `rentron`, `/srv/rentron/.env`, `/srv/rentron/state` | TMH guild `663035397416419351`, Rennybot application `1435414302730489896` |
-| Development | `dev` at `18c68f5feea47612f1df0ec333db161ea7ed5923`; `ghcr.io/themilitaryhub/rentron:dev-sha-18c68f5feea47612f1df0ec333db161ea7ed5923` | `maynard-doc-fed`, Compose `rentron-dev`, `/srv/rentron-dev/.env`, `/srv/rentron-dev/state` | `tmh_dev` guild `1580067605975269486`, Rennybot_Dev application `1580067978396049500` |
+| Production | `a15da4ce985aadb2ba785d1e81d35b23baeb1cb3` (`main`, image `ghcr.io/themilitaryhub/rentron:sha-a15da4ce985aadb2ba785d1e81d35b23baeb1cb3`) | maynard-doc-vm / `rentron` | 250 |
+| Development | `ede54334459487e1fb796eb0338472e02a732e6c` (`dev`, image `ghcr.io/themilitaryhub/rentron:dev-sha-ede54334459487e1fb796eb0338472e02a732e6c`) | maynard-doc-fed / `rentron-dev` | 75 |
 
-Both containers were healthy at handoff. Both had `ASSIGN_PENDING_ROLE_ON_SUBMISSION=1` and `TICKET_GREETING_IMAGE=web_assets/ticket_verify_example.png`. Production had `GITHUB_REPO=TheMilitaryHub/rentron`. These are live host settings; the tracked samples intentionally default the pending-role flag to `0`. Secrets remain only in the private host `.env` files. Production's `.env` was backed up in `/srv/rentron/backups` immediately before the flag was enabled on December 10.
+Both containers were healthy. Read-only checks verified the exact Compose
+projects, `/state` mounts, private environment-file permissions (600), running
+environment and cog settings, CSV item boundaries (250 accepted / 251 rejected
+in production; 75 / 76 in dev), and completed Discord guild command sync.
+No emoji, application data or host settings were changed during closeout.
 
-The most recent promotion was [PR #23](https://github.com/TheMilitaryHub/rentron/pull/23), `dev` → `main`. Its [production CI](https://github.com/TheMilitaryHub/rentron/actions/runs/48473556612) and [deploy](https://github.com/TheMilitaryHub/rentron/actions/runs/48474062271) succeeded. A GitHub Actions push to `dev` or `main` triggers a build and automatic deployment after CI; keep documentation-only promotions deliberate because they also trigger deployments.
+- [Production CI](https://github.com/TheMilitaryHub/rentron/actions/runs/49042069262): success.
+- [Production deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49042396083): success.
+- [Latest dev CI](https://github.com/TheMilitaryHub/rentron/actions/runs/49041204343): success.
+- [Latest dev deployment](https://github.com/TheMilitaryHub/rentron/actions/runs/49041526463): success.
+- Full local suite rerun: **162 tests passed** using
+  `/tmp/rentron-emoji-venv/bin/python -m unittest discover -s tests -v`.
 
-## Application flow verified and still to check
+Private configuration/state remain separate under `/srv/rentron` and
+`/srv/rentron-dev`. Production's environment was backed up privately before its
+250-item setting was saved. Do not print tokens, webhooks, private exports,
+SQLite contents or full environment files.
 
-- On join the bot sends a captcha DM; it does not assign Pending. A completed submission creates a staff review card and grants `Pending Application` when the host flag is `1`. The role was observed in dev after submission. The production flag was enabled after a first production test submission, so that earlier submission was not backfilled.
-- Staff can open a private ticket from the review card. The example image was observed in a dev ticket. After approval, one Discord client showed a blank image box, but the ticket message was unedited and both the Discord image and preview URLs returned HTTP 200; no bot error appeared in logs. Recheck only if the issue recurs.
-- Approval code adds `Verified` and the branch chosen in the application, removes Pending, sets the preferred-name/pronouns nickname, DMs the applicant, and logs the decision. The Current / Former / DEP answer does not grant a status role. Confirm the actual roles and channel access in a live test; code can swallow some role assignment failures.
-- Denial blocks reapplication by design. A production test account was declined and then saw “Your previous application was declined.” Staff with Manage Server can run `/app_reset user:@member reason:Retesting after declined application`, then ask the user to submit again. The screenshot confirmed the block; no reset or successful production resubmission had been reported by handoff. Do not flip a SQLite status by hand.
-- `tmh_dev` directs unverified members to `#start-here` with Apply; production uses `#check-in`. The dev gate was intentional after a zero-role test member could see other channels. This channel-path mismatch remains a parity decision. See [dev-entry-gate.md](dev-entry-gate.md) and [dev-server-mirror.md](dev-server-mirror.md).
+## Repository and checkout state
 
-## Working tree and next steps
+At audit, remote `local`, `dev` and `main` had identical tracked file contents;
+their SHA differences came from merge history. Local `local` and `main` were
+fast-forwarded to the released main commit; local `dev` was fast-forwarded to
+`origin/dev`. No force pushes, new release merges or host deployments were
+needed. No stashes or uncommitted tracked changes were present.
 
-At the start of this documentation pass the local worktree was on `local` at `fa22d638957d5204a21e147b4638228c063259ac`; remote `dev` and `main` had already advanced as shown above. The user's draft files under `docs/rentron-*.md`, `docs/sop/`, `docs/word/`, `docs/cy27-roadmap.md`, and `docs/todo.md` were untracked. Leave them untouched and stage documentation files by explicit path.
+This closeout refreshes documentation on `local`; carry it through the normal
+promotion path with the next feature. Runtime code remains aligned with the
+release. Do not redeploy production just to make branch commit IDs equal.
+The externally managed detached checkout under
+`/home/stephanie/.codex/worktrees/289a/rentron` was clean and is left to its host
+environment. It is an older snapshot, not the checkout for the next feature.
 
-1. If continuing the onboarding test, reset the declined test application with `/app_reset`, submit again, and verify Pending appears. On approval, verify Pending disappears and Verified plus the selected branch appear.
-2. Decide whether dev should reproduce production's `#check-in` entry path while retaining its unverified-member access gate.
-3. Recheck the branch heads, Actions runs, image tags, host `.env` flags, and container health before any new change. Do not assume this dated snapshot is still current.
+With the user's explicit approval, the retired `/tmp/rentron-emoji-management`
+worktree was removed after privately archiving all 37 ignored local files,
+including `data/emoji_imports.db` and Python bytecode caches. Archive member names
+and each file's SHA-256 were verified before removal; no `--force` was used.
+The archive and manifest are outside version control, mode 600, under:
 
-## Paste into a new chat
+```text
+.git/session-archives/emoji-management-20261213T010500Z/local-files.tgz
+.git/session-archives/emoji-management-20261213T010500Z/manifest.json
+```
 
-> Continue work in `TheMilitaryHub/rentron` from `AGENTS.md` and `docs/session-handoff.md`. Recheck GitHub heads and both live hosts. The CSV export/configurable-limit feature is deployed in dev with a 75-item limit. Production's environment file is prepared with 250, but the prior production image is still running; the user requested a dev-to-main PR for review, not a merge. Preserve that boundary. After an authorized production release, verify image/health/Discord sync and the effective 250-item setting before posting the prepared staff update. The older onboarding checks below the December 12 addendum remain historical context; never expose host secrets or application data. Preserve unrelated drafts and make ordinary changes on local.
+The main checkout's ignored local database and caches were preserved. These
+files are not live host state. Use `git worktree list` to inspect the actual
+inventory before starting new work. Preserve unrelated drafts, particularly
+`docs/rentron-*.md`, `docs/sop/`, `docs/word/`, `docs/cy27-roadmap.md` and
+`docs/todo.md`. Stage explicit paths only.
+
+## Emoji workflow and remaining manual checks
+
+`/yoink server_id:<ID> export_csv:true` privately downloads the full discovered
+catalog with original names and animated/static URLs. Keep selected rows and
+upload with `/yoink csv:`. CSV files remain at most 64 KiB; slot, rate and work
+budgets still apply. Manage Expressions and the existing source-access rules
+remain required. `/clearemojis` stays locked to the dev bot and guild.
+
+The [staff guide](emoji-staff-guide.md), [short staff update](emoji-csv-update-staff-post.md)
+and [README](../README.md#importing-custom-emoji) cover the released behavior.
+The user was given a Discord-formatted announcement; no staff message was posted
+by the agent. A populated manual Discord export/edit/import test has not been
+reported. Automated tests cover that flow; the dev catalog was empty during the
+earlier live metadata check.
+
+## Older onboarding checks (not revalidated this session)
+
+- Pending is assigned after completed submission, never on join. Approval should
+  remove Pending and grant Verified plus the selected branch role. Verify actual
+  Discord roles when next testing; some API failures may be logged or ignored.
+- A production test application was previously denied. Use `/app_reset` to reopen
+  testing; do not edit application rows directly. No reset/resubmission was
+  reported during this emoji feature session.
+- A ticket greeting image previously returned HTTP 200 despite one client showing
+  a blank box. Recheck only if it recurs.
+- Dev's gated `#start-here` path differs from production's `#check-in`. See
+  [dev-entry-gate.md](dev-entry-gate.md) and [dev-server-mirror.md](dev-server-mirror.md).
+
+## Start a new session
+
+> Continue in TheMilitaryHub/rentron from AGENTS.md and docs/session-handoff.md.
+> Work on local. Recheck GitHub heads, PRs, checkout status and both hosts.
+> v0.2.0 is released: production is healthy with a 250-item import limit; dev is
+> healthy with 75. Runtime code is aligned across the release branches; local
+> also has the refreshed handoff/docs for the next feature. The retired emoji
+> worktree's local state was privately archived before removal. Preserve ignored
+> state and unrelated drafts. No new feature has been chosen.
