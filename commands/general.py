@@ -1,4 +1,5 @@
 from discord.ext import commands
+from utils import permissions
 from utils.responses import load_responses, RESPONSES, compile_triggers
 from utils.risk_roster import (
     RiskRosterError,
@@ -182,6 +183,9 @@ class LabelSelectView(View):
 
 @app_commands.command(name="gitissue", description="Submit a GitHub issue with labels.")
 async def gitissue(interaction: Interaction) -> None:
+    if not permissions.is_staff(interaction.user):
+        await interaction.response.send_message("Only staff can file GitHub issues.", ephemeral=True)
+        return
     if not GITHUB_REPO or not (os.getenv("GITHUB_GUEST_TOKEN") or GITHUB_TOKEN):
         await interaction.response.send_message(
             "GitHub integration is not configured.", ephemeral=True

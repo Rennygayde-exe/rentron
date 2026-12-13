@@ -98,8 +98,8 @@ Tiers:
 | Calendar, out-of-office, auto-responses | various | T3 | Cosmetic |
 | Deadweight (usage stats), drills | `deadweight.py`, `drill.py` | T3 | Internal tooling |
 | Music, TTS, encode, VSP calc, Pentagon Pizza | various | T3 | Novelty |
-| Shell, OSINT | `ssh.py`, `osint.py` | Risk | See section 11. Should not have SOPs (`/botpython` was removed in `185db72`) |
-| `e2simulator`, `dblookup`, `massdata`, `mod_notes`, `responses` cog, `signal_handler` | not loaded | Dormant | None |
+| OSINT | `osint.py` | Risk | See section 11. Should not have SOPs (`/botpython` was removed in `185db72`) |
+| `e2simulator`, `mod_notes`, `responses` cog | not loaded | Dormant | None |
 
 ## 4. Roles, channels and permissions the bot relies on
 
@@ -553,7 +553,7 @@ Not SOP content. Listed so they can be triaged separately, roughly most serious 
 1. **`/botpython`: resolved in `185db72`.** The command and the unused exec toolkit were removed, and `tests/test_no_discord_python.py` guards against them being reintroduced.
 2. **`/massshadowgenerator`** mass-bans with no dry run or confirmation. Its username substring fallback can ban the wrong person. The audit log does not record who ran it.
 3. **`/purgechannel` nuke mode** deletes the channel with no content log. Non-nuke mode posts deleted content publicly in the invoking channel.
-4. **Name-based authorization** (`Staff`, `S6 Professional`, `Admin`) gates `/restart_bot`, `/blackbird`, `/say`, ticket closing and others. Anyone able to create or rename a role to one of those names gains those powers.
+4. **Name-based authorization: resolved in v0.2.1** for staff/operator checks (now `STAFF_ROLE_ID`, permissions or `BOT_OPERATOR_ROLE_IDS`). Ember/Medic ticket tiers still match by name. Previously gated `/restart_bot`, `/blackbird`, `/say`, ticket closing and others. Anyone able to create or rename a role to one of those names gains those powers.
 5. **`/attach_search`** checks permissions in the invoking channel, not the target channel, so it can leak private-channel attachment links.
 6. **Scheduler:** any member who can talk in a channel can schedule bot posts or role pings there, with no mention restrictions.
 7. **High-risk roster:** sync wipes journal notes, the 25-entry menu cap hides entries, and the data is plaintext.
@@ -565,8 +565,8 @@ Not SOP content. Listed so they can be triaged separately, roughly most serious 
 10. **MC money role:** an empty or missing money file strips the role from everyone. An unset path logs an error every 90 seconds.
 11. **Content prune** has hardcoded default channel IDs, deletes pinned messages, and runs without explicit configuration.
 12. **`/set_prune_config`** has a destructive side effect: it prunes immediately.
-13. **`/gitissue`** and **`/botstats`** have no permission check (repo spam / host info disclosure).
-14. **Dormant but dangerous code** in the repo: `massdata` (DMs every member for data; path traversal), `dblookup` (IPs and phone numbers), `signal_handler` (no auth). Recommend deleting.
+13. **`/gitissue`: staff-only since v0.2.1.** `/botstats` now reports only bot metrics (uptime, latency, counts).
+14. **Dormant dangerous code: removed in v0.2.1** (`massdata`, `dblookup`, `signal_handler`, and the `ssh.py` DM shell).
 15. **Minor:**
     - `WELCOME_CHANNEL_ID=0` blocks the XP-channel fallback.
     - `/cookies` crashes after saving (missing `import logging`).
@@ -597,7 +597,7 @@ In priority order:
 - [x] `motd.md`: the old instance is not accessible, so the original welcome text is lost. In the container the default path is `/app/motd.md`. That path is inside the image, and the file is gitignored, so it is never present. The bot therefore posts `Please welcome @member!` until `MOTD_FILE=/state/data/motd.md` is set in `/srv/rentron/.env` and that file is created. Placeholders: `{member}`, `{name}`, `#channel-name`. The SOP should define the welcome text itself.
 - [ ] Is `TICKET_GREETING_IMAGE` set? The greetings reference "the example below".
 - [ ] Live values of `MODMAIL_CHANNEL_ID`, `SCHEDULER_DEFAULT_TZ`, `CONTENT_PRUNE_CHANNEL_ID`, `SNAPSHOT_LOG_CHANNEL_ID`, and `MC_TOP_MONEY_FILE`. Some of these have hardcoded defaults and are not in `.env_sample`.
-- [ ] Confirm `SHELL_ALLOWED_USER_ID` is unset in production (shell cog disabled).
+- [x] Shell cog removed in v0.2.1; `SHELL_ALLOWED_USER_ID` is no longer read.
 - [ ] Is `BOT_CONTROL_TOKEN` set? If not, the external application/decision API and the music portal are effectively off. Is anything external (a web application form) expected to call `/applications/submit`?
 - [ ] Minecraft: where the whitelist bridge runs, and the correct Bedrock/Floodgate console command.
 - [ ] Which legacy role menus and react-role messages are still posted in the server.

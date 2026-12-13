@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 from utils.pending_role import assign_and_report_pending_role, pending_role_enabled
 from utils.submission_review import publish_review_after_submission
+from utils import permissions
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR / ".env")
@@ -75,13 +76,7 @@ def is_staff(user: discord.abc.User | discord.Member | None) -> bool:
     Accepts either the configured STAFF_ROLE_ID or a Manage Server /
     Administrator permission, so the gate keeps working if the role ID is unset.
     """
-    perms = getattr(user, "guild_permissions", None)
-    if perms is not None and (perms.administrator or perms.manage_guild):
-        return True
-    if STAFF_ROLE_ID:
-        roles = getattr(user, "roles", None) or []
-        return any(getattr(role, "id", None) == STAFF_ROLE_ID for role in roles)
-    return False
+    return permissions.is_staff(user)
 
 
 async def deny_non_staff(interaction: discord.Interaction) -> bool:
@@ -1485,8 +1480,6 @@ class ApplicationReviewView(discord.ui.View):
         if not isinstance(category, discord.CategoryChannel):
             await interaction.response.send_message("Ticket category missing.", ephemeral=True); return
         staff = interaction.guild.get_role(STAFF_ROLE_ID) if STAFF_ROLE_ID else None
-        if staff is None:
-            staff = discord.utils.get(interaction.guild.roles, name="Staff")
         if staff is None:
             logging.warning(
                 "No staff role resolved for ticket in guild %s; staff will not see the channel.",

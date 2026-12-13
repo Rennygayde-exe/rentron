@@ -1,6 +1,7 @@
 import re, discord
 from discord import app_commands, Interaction
 from discord.ext import commands
+from utils import permissions
 
 LINK_RX = re.compile(r"/channels/(\d{15,25})/(\d{15,25})/(\d{15,25})$")
 
@@ -10,7 +11,7 @@ class Say(commands.Cog):
 
     def _allowed(self, i: Interaction) -> bool:
         u = i.user
-        return getattr(u.guild_permissions, "manage_messages", False) or any(r.name == "Staff" for r in getattr(u, "roles", []))
+        return getattr(getattr(u, "guild_permissions", None), "manage_messages", False) or permissions.is_staff(u)
 
     @app_commands.command(name="say", description="Send a message as the bot.")
     @app_commands.describe(

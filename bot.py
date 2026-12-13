@@ -1,5 +1,6 @@
 
 import os
+import sys
 import signal
 import hmac
 import csv
@@ -62,6 +63,7 @@ from utils.startup_gate import StartupGate
 from utils.status_webhook import WebhookError, send_from_environment
 from utils.pending_role import assign_and_report_pending_role, pending_role_enabled
 from utils.submission_review import publish_review_after_submission
+from utils import command_errors
 from ctypes.util import find_library
 
 
@@ -73,12 +75,15 @@ else:
     print("PyNaCl is installed.")
 
 
-log_buffer = io.StringIO()
-handler = logging.StreamHandler(log_buffer)
-formatter = logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s', "%Y-%m-%d %H:%M:%S")
+# Log to stdout so records reach `docker logs`. (This previously wrote to an
+# in-memory StringIO that nothing read, which hid every log record and grew
+# without bound.)
+handler = logging.StreamHandler(sys.stdout)
+formatter = logging.Formatter('[%(asctime)s] %(levelname)s %(name)s: %(message)s', "%Y-%m-%d %H:%M:%S")
 handler.setFormatter(formatter)
 logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+_log_level_name = os.getenv("LOG_LEVEL", "INFO").upper()
+logger.setLevel(getattr(logging, _log_level_name, logging.INFO))
 logger.addHandler(handler)
 _bug_handler = bug_reporter.BugReporterHandler()
 _bug_handler.setFormatter(formatter)
@@ -103,6 +108,7 @@ token = os.getenv("DISCORD_BOT_TOKEN")
 
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
+command_errors.install(bot.tree)
 
 LAST_PRUNE_FILE = Path("last_prune.txt")
 control_app = web.Application()
@@ -1020,7 +1026,6 @@ async def start_control_api():
 
 async def load_extensions():
     await bot.load_extension("commands.music")
-    await bot.load_extension("commands.ssh")
     await bot.load_extension("commands.tts")
     await bot.load_extension("commands.admin_reload")
     await bot.load_extension("commands.moderation")
