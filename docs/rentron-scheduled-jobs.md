@@ -36,7 +36,6 @@ Consequences:
 | J5 | MC top-money role sync | `commands/mc_money_role.py:63` | 90 s | Every tick | Reads the top 10 UUIDs from `MC_TOP_MONEY_FILE` and maps them to Discord users through `whitelist_links`. Adds `TOP_MONEY_ROLE_ID` to those users and removes it from everyone else | Role changes, with an audit-log reason | reads `data/whitelist.db` |
 | J6 | Drill inject delivery | `commands/drill.py:758` | 10 s | A drill inject is due | Posts up to 10 due `**Inject:** …` messages to the drill thread. Injects for drills that have ended are marked delivered and dropped | Message in the drill thread | `data/drills.db` |
 | J7 | Bug reporter | `utils/bug_reporter.py:28` (started at `bot.py:1288`) | Continuous (queue) | The same ERROR (logger name plus first 120 characters) has fired 5 or more times | Posts "Repeated Malfunction Detected". After that, at most **once an hour** per error, because the count never resets | Post in `BUG_REPORT_CHANNEL_ID` | memory only |
-| J8 | Shell session timeout | `commands/ssh.py:29` | 60 s | A shell session has been idle for more than `SHELL_SESSION_TIMEOUT` (300 s) | Kills the session. **Only runs if the shell cog loads**, which requires `SHELL_ALLOWED_USER_ID` to be set. Production leaves it unset | — | memory only |
 
 ### 2.1 One-shot timers (created on demand, memory only)
 
@@ -58,7 +57,7 @@ Consequences:
 These steps run in order, in `on_ready` (`bot.py`). A startup gate stops them from running again on reconnects.
 
 1. Initialise the applications DB and load the Opus voice library.
-2. Register the general commands, load 29 extensions (which **starts J1–J6** and J8 if enabled), and add `/blackbird`.
+2. Register the general commands, load the extensions (which **starts J1–J6**), and add `/blackbird`.
 3. Sync slash commands to the home guild and clear the global commands.
 4. Load auto-responses and out-of-office data.
 5. Re-register the persistent views: the Apply, ticket close, captcha, ticket and panel buttons.
@@ -159,7 +158,6 @@ If any step raises, the bot logs the error and closes itself. The container rest
 | `TOP_MONEY_ROLE_ID` | `1529886419672240168` | J5 role |
 | `SCHEDULER_DEFAULT_TZ` | container local (UTC) | J1 input timezone |
 | `BUG_REPORT_CHANNEL_ID` | 0 | J7 output (silent if 0) |
-| `SHELL_SESSION_TIMEOUT` | 300 | J8 |
 | `DISCORD_STATUS_WEBHOOK_URL` | unset | Startup and deploy alerts. **Required for deploys**: preflight fails without a valid URL |
 | `prune_schedule.json` (file, set by `/set_prune_config`) | none | J2 channel, log channel and interval |
 

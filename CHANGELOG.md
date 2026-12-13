@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1] - 2026-12-12
+
+- Security hardening: privileged commands (`/restart_bot`, `/blackbird`, `/say`, ticket close, ticket claiming for Staff, `/gitissue`) now authorize by `STAFF_ROLE_ID`, Discord permissions, or the new `BOT_OPERATOR_ROLE_IDS`, never by role name. Application ticket channels no longer fall back to a role named "Staff".
+- Removed the Discord DM shell (`/shellstart`), and dormant `massdata`, `dblookup` and Signal modules.
+- Logs now go to stdout (`docker logs`) instead of an unread in-memory buffer; `LOG_LEVEL` sets verbosity.
+- Unhandled slash-command errors are logged with tracebacks and users get a clear private reply.
+- Runtime dependencies trimmed to what the bot imports, with a fully pinned lock; Dependabot opens weekly update PRs against `local`.
+
 ## [0.2.0] - 2026-12-12
 
 - `/yoink server_id:<ID> export_csv:true` privately exports the full server emoji list as an editable CSV with original names, ready to trim and upload through `/yoink csv:`.

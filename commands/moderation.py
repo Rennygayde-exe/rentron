@@ -18,6 +18,7 @@ from discord import app_commands, Interaction, Attachment, File
 from discord.ext import commands
 from dotenv import load_dotenv
 from commands.botstats import format_bot_stats
+from utils import permissions
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR / ".env")
@@ -347,7 +348,7 @@ class Moderation(commands.Cog):
 
     @app_commands.command(name="restart_bot", description="Restarts Rentron.")
     async def restart_bot(self, interaction: Interaction):
-        if not any(role.name in ("Admin", "S6 Professional", "Staff") for role in interaction.user.roles):
+        if not permissions.is_operator(interaction.user):
             await interaction.response.send_message("Permission denied.", ephemeral=True)
             return
         await interaction.response.send_message("Restarting.", ephemeral=True)

@@ -3,7 +3,7 @@ import discord
 import os
 import asyncio
 import shlex
-from dotenv import load_dotenv
+from utils import permissions
 
 BLACKBIRD_TIMEOUT = int(os.getenv("BLACKBIRD_TIMEOUT", "90"))
 
@@ -11,7 +11,7 @@ BLACKBIRD_TIMEOUT = int(os.getenv("BLACKBIRD_TIMEOUT", "90"))
 @app_commands.describe(arguments="Arguments to pass to Blackbird (e.g. -u target --json)")
 async def blackbird(interaction: discord.Interaction, arguments: str):
 
-    if not any(role.name in ("Staff", "S6 Professional") for role in interaction.user.roles):
+    if not permissions.is_operator(interaction.user):
         await interaction.response.send_message("You don't have permission to run this command.", ephemeral=True)
         return
 

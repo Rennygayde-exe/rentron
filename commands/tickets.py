@@ -10,6 +10,7 @@ import asyncio
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
+from utils import permissions
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR / ".env")
@@ -28,8 +29,6 @@ ROLE_ACCESS = {
     "Ember": ["ember"],
     "Medic": ["medic"],
 }
-
-ALLOWED_CLOSE_ROLES = ["Admin", "Moderator", "Staff"]
 
 DB_PATH = "tickets.db"
 
@@ -60,10 +59,14 @@ init_db()
 
 
 def get_allowed_types(member: discord.Member):
+    # Staff access comes from STAFF_ROLE_ID / permissions, never the role name.
+    # Ember and Medic are still matched by name (TODO: configurable role IDs).
     names = {r.name for r in member.roles}
     allowed = set()
+    if permissions.is_staff(member):
+        allowed.update(ROLE_ACCESS["Staff"])
     for role, types in ROLE_ACCESS.items():
-        if role in names:
+        if role != "Staff" and role in names:
             allowed.update(types)
     return allowed
 
@@ -289,7 +292,7 @@ class TicketCloseButton(Button):
         if not isinstance(interaction.user, discord.Member):
             await interaction.followup.send("Use this in a server.", ephemeral=True)
             return
-        if not any(r.name in ALLOWED_CLOSE_ROLES for r in interaction.user.roles):
+        if not (permissions.is_staff(interaction.user) or interaction.user.guild_permissions.manage_channels):
             await interaction.followup.send("You cannot close this ticket.", ephemeral=True)
             return
         channel = interaction.channel
