@@ -125,6 +125,8 @@ The deploy workflows always run these scripts from `main`, so a change to them r
 
 To clean up by hand, list Rentron images with `sudo docker images ghcr.io/themilitaryhub/rentron`, confirm the running image with `sudo docker inspect -f '{{.Config.Image}}' <container>`, and remove superseded tags with `sudo docker rmi <image:tag>` (no `--force`). On December 13, 2026 maynard-doc-fed's root logical volume was also grown from 35 GB to 55 GB (`lvextend -r -L +20G /dev/fedora_maynard-doc-fed/root`, XFS online); about 23 GB remains unallocated in its volume group.
 
+The same day, maynard-doc-vm (root filesystem 90% full, 6.1 GB free) was cleaned by hand: 10 superseded `sha-` images and an unused `:latest` tag were removed, keeping the running `sha-a15da4c…` and previous `sha-337ac9a…`. It now has about 17 GB free; its volume was not resized (about 19.5 GB remains unallocated in `ubuntu-vg`). Nothing on that host uses `:latest`; production deploys by SHA only.
+
 ## Development deployment
 
 The separate `tmh_dev` server and `Rennybot_Dev` application are documented in [dev-server-setup.md](dev-server-setup.md). The bot runs as the `rentron-dev` Compose project on maynard-doc-fed, with its token, SQLite files, backups, and source export under `/srv/rentron-dev`. A dedicated organization runner in the `rentron-dev` group handles only `.github/workflows/deploy-dev.yml@refs/heads/main`; it does not use the Ganteva runner or any production files.
