@@ -32,6 +32,7 @@ jobs:
       - name: Prune old image versions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
           GHCR_KEEP: '10'
           DELETE: ${{ github.event_name == 'schedule' || inputs.delete }}
         run: |
