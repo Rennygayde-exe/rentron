@@ -112,6 +112,19 @@ sudo docker start rentron-rentron-1
 
 To roll back code, repeat the [manual SSH release](#manual-production-release-over-ssh) with the last known good published `main` SHA. Preserve `/srv/rentron/state` unless a data change requires a state restore. The newly rotated Discord token remains in `/srv/rentron/.env` throughout rollback.
 
+## Disk space and image cleanup
+
+Each release pulls a new SHA-tagged image of roughly 1.3–1.7 GB. Before v0.2.1 nothing removed superseded images; on December 13, 2026 maynard-doc-fed accumulated 15 of them, filled its root filesystem and the v0.2.1 dev pull failed. The running bot was unaffected because the pull happens before the container is stopped.
+
+Both release scripts now source `deploy/image_hygiene.sh`:
+
+- Before pulling, `require_free_space` stops the release with a clear message if the filesystem holding `/var/lib/containerd` or `/var/lib/docker` has less than 4 GiB free. Set `RENTRON_MIN_FREE_GB` in the workflow environment to change the threshold.
+- After the new container is healthy, `prune_rentron_images` removes `ghcr.io/themilitaryhub/rentron` images tagged `sha-<40 hex>` or `dev-sha-<40 hex>`, except the new image and the one it replaced (kept for rollback). It never forces removal, never touches other repositories' images, and cannot fail a healthy release.
+
+The deploy workflows always run these scripts from `main`, so a change to them reaches both hosts only after it is merged to `main`.
+
+To clean up by hand, list Rentron images with `sudo docker images ghcr.io/themilitaryhub/rentron`, confirm the running image with `sudo docker inspect -f '{{.Config.Image}}' <container>`, and remove superseded tags with `sudo docker rmi <image:tag>` (no `--force`). On December 13, 2026 maynard-doc-fed's root logical volume was also grown from 35 GB to 55 GB (`lvextend -r -L +20G /dev/fedora_maynard-doc-fed/root`, XFS online); about 23 GB remains unallocated in its volume group.
+
 ## Development deployment
 
 The separate `tmh_dev` server and `Rennybot_Dev` application are documented in [dev-server-setup.md](dev-server-setup.md). The bot runs as the `rentron-dev` Compose project on maynard-doc-fed, with its token, SQLite files, backups, and source export under `/srv/rentron-dev`. A dedicated organization runner in the `rentron-dev` group handles only `.github/workflows/deploy-dev.yml@refs/heads/main`; it does not use the Ganteva runner or any production files.
