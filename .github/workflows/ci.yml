@@ -66,8 +66,6 @@ jobs:
       - name: Push tested image
         run: |
           docker push "ghcr.io/themilitaryhub/rentron:sha-${GITHUB_SHA}"
-          docker tag "ghcr.io/themilitaryhub/rentron:sha-${GITHUB_SHA}" ghcr.io/themilitaryhub/rentron:latest
-          docker push ghcr.io/themilitaryhub/rentron:latest
 
   publish-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'

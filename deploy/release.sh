@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Runs only on the dedicated, restricted maynard-doc-vm production runner.
 set -Eeuo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/image_hygiene.sh"
+RENTRON_DOCKER="sudo docker"
 
 mode=${1:?Use preflight or deploy}
 sha=${2:?Provide the current full main SHA}
@@ -19,6 +21,7 @@ export RENTRON_STATE_DIR=/srv/rentron/state
 compose="$RUNNER_TEMP/rentron-${sha}.compose.yaml"
 cp deploy/compose.yaml "$compose"
 
+require_free_space
 sudo docker pull "$image"
 sudo docker run --rm --env-file "$RENTRON_ENV_FILE" -e DISCORD_BOT_TOKEN= \
   --entrypoint python "$image" /app/deploy/preflight.py
@@ -72,4 +75,5 @@ done
 [[ "$healthy" == true ]] || { echo 'Rentron did not become healthy within 12 minutes'; false; }
 trap - ERR
 echo "Rentron is healthy: ${sha:0:12}"
+prune_rentron_images "$image" "$old_image"
 sudo docker exec rentron-rentron-1 python /app/utils/status_webhook.py deploy

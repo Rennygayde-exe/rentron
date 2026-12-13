@@ -82,7 +82,8 @@ If any step raises, the bot logs the error and closes itself. The container rest
 | Workflow | Trigger | Runs on | What it does |
 |---|---|---|---|
 | **Rentron CI**, job `verify` | Push to `local`, `dev` or `main`; PR to `dev` or `main` | GitHub-hosted runner | Unit tests, Compose config validation, image build, a tokenless startup smoke test, and a check that every extension loads |
-| **Rentron CI**, job `publish` | Push to `main`, after `verify` passes | GitHub-hosted runner | Builds `ghcr.io/themilitaryhub/rentron:sha-<commit>`, smoke-tests that exact image, then pushes it and `:latest` |
+| **Rentron CI**, job `publish` | Push to `main`, after `verify` passes | GitHub-hosted runner | Builds `ghcr.io/themilitaryhub/rentron:sha-<commit>`, smoke-tests that exact image, then pushes it |
+| **GHCR image retention** | Mondays 06:17 UTC, or manual (dry run unless *delete* is checked) | GitHub-hosted runner | Keeps the newest 10 `sha-` and 10 `dev-sha-` images in GHCR; deletes older ones with their untagged platform/attestation parts, and unreferenced untagged versions over 7 days old |
 | **Deploy Rentron production** | **Automatic** when Rentron CI succeeds for a push to `main` from this repo. Also manual (`workflow_dispatch` from `main`: `preflight` or `deploy`, plus a full SHA) | Self-hosted runner, group `rentron-production`, label `rentron-prod`, on `maynard-doc-vm`. Environment `production` | Runs `deploy/release.sh` (below). Concurrency group `rentron-production`, so deploys queue and never overlap |
 
 ### 5.1 What `deploy/release.sh` does
