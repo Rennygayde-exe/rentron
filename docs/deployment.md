@@ -6,6 +6,19 @@ Use `local` for ordinary code and push it to GitHub. Promote reviewed changes `l
 
 In GitHub repository **Settings → Rules → Rulesets**, create a branch ruleset targeting `dev` and `main`. Require a pull request, require the `verify` status check from **Rentron CI**, and block force pushes and deletion. If administrators need to make the stated documentation/agent-file exception, grant them ruleset bypass and use it only for those files; GitHub cannot enforce that file restriction on the bypass itself. A normal PR remains the safer way to update documentation.
 
+### Enforced repository settings (verified December 2026)
+
+| Setting | Value |
+|---|---|
+| Ruleset **Protect dev and main** | `dev` and `main`: pull request required, `verify` check required, no force push, no deletion, no bypass actors |
+| Ruleset **Require approval on main** | `main`: 1 approving review, stale approvals dismissed on push, last push must be approved by someone else, review threads resolved. Repository admins (currently only the owner) may bypass **through a pull request only**; direct pushes stay blocked |
+| `production` environment | Deployments allowed only from `main` |
+| Runner groups | `rentron-production` and `rentron-dev` each hold one runner, are limited to this repository, and only run `deploy.yml` / `deploy-dev.yml` at `refs/heads/main` |
+| Secret scanning | Enabled, with push protection |
+| Dependabot | Weekly version-update PRs against `local` (`.github/dependabot.yml`) |
+
+Any change to these settings should be made deliberately and reflected in this table in the same session.
+
 The `Rentron CI` workflow runs standard-library tests and builds/imports the image without a Discord token. Its publish job runs only after checks pass on `main` and publishes `ghcr.io/themilitaryhub/rentron:sha-<40-character-commit>` and `:latest`. Production always uses a SHA tag, never `latest`.
 
 ## One-time VM preparation
